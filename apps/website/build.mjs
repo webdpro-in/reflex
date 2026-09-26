@@ -1,5 +1,5 @@
 // Builds the static site into public/: pages, docs (Markdown → HTML), and the preview bundle.
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderMarkdown } from "./markdown.mjs";
@@ -16,7 +16,11 @@ cpSync(join(src, "assets"), join(out, "assets"), { recursive: true });
 // The "Try Reflex" preview bundles Reflex's real parser from packages/core. When esbuild is available
 // (local dev, CI) it's rebuilt and the committed copy refreshed; hosts that skip `npm install`
 // (Vercel with installCommand disabled) use the committed src/preview.js.
+// On hosts that only receive apps/website (e.g. `vercel deploy` from this folder) packages/core isn't there:
+// use the committed preview.js.
+const coreSource = join(root, "..", "..", "packages", "core", "src", "planning", "rules.ts");
 try {
+  if (!existsSync(coreSource)) throw Object.assign(new Error("packages/core not present"), { code: "NO_CORE" });
   const { build } = await import("esbuild");
   await build({
     entryPoints: [join(src, "preview-entry.ts")],
@@ -30,8 +34,8 @@ try {
     logLevel: "warning",
   });
 } catch (err) {
-  if (err?.code !== "ERR_MODULE_NOT_FOUND") throw err;
-  console.log("esbuild not installed: using the committed preview.js");
+  if (err?.code !== "ERR_MODULE_NOT_FOUND" && err?.code !== "NO_CORE") throw err;
+  console.log(err?.code === "NO_CORE" ? "packages/core not here: using the committed preview.js" : "esbuild not installed: using the committed preview.js");
 }
 cpSync(join(src, "preview.js"), join(out, "preview.js"));
 
