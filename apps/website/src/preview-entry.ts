@@ -16,6 +16,7 @@ import {
   parseCursorMove,
   parseReadRequest,
   siteSearchUrl,
+  siteLabel,
 } from "../../../packages/core/src/planning/rules.js";
 import { parseFileTask } from "../../../packages/core/src/files/cleanup.js";
 
@@ -79,7 +80,7 @@ function explain(text: string): Step[] {
   }
   const search = parseSearch(rest);
   if (search) {
-    const site = search.site && siteSearchUrl(search.site, search.query) ? search.site.replace(/\b\w/g, (c) => c.toUpperCase()) : "";
+    const site = search.site && siteSearchUrl(search.site, search.query) ? siteLabel(search.site) : "";
     steps.push({ title: `Search ${site || "the web"} for “${search.query}”`, detail: app ? `in ${app}` : "in the browser you're using" });
     steps.push({ note: true, detail: "Follow up naturally: “open the official website”, “go back”." });
     return steps;

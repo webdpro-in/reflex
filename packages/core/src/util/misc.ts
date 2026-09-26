@@ -14,7 +14,7 @@ export function clamp(v: number, lo: number, hi: number): number {
 }
 
 export class StopError extends Error {
-  constructor(public readonly reason: "stopped" | "paused" | "yielded" = "stopped") {
+  constructor(public readonly reason: "stopped" | "paused" | "yielded" | "unanswered" = "stopped") {
     super(`Task ${reason}`);
     this.name = "StopError";
   }

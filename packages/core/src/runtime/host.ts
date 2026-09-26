@@ -173,5 +173,7 @@ export interface RuntimeHost {
    * Only reached from the user's own words (Level 0); returns what to reply and whether to say it.
    */
   voiceControl?(cmd: VoiceCommand): { reply: string; speak: boolean };
+  /** How long to wait for an answer to a question or confirmation before pausing (default 3 minutes). */
+  answerTimeoutMs?: number;
   now?(): number;
 }

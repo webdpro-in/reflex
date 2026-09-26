@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1 — September 2026
+
+Fixes found in a real voice session.
+
+- A question Reflex asks can no longer keep it busy forever: with no answer for 3 minutes the task pauses (say “resume” to continue), and a new request replaces a pending confirmation instead of being refused.
+- Answering a question with a new request (“open Notes and type hi”) now does that request — instantly, through the fast rules — instead of treating it as a detail for the old task.
+- Spoken or typed replies go straight to an open question (voice mode included).
+- The AI planner can no longer type the same text twice, and “type” aimed at a button goes to the focused text field.
+- Site names are written properly in replies (“YouTube”, “GitHub”).
+
 ## 1.2.0 — September 2026
 
 Faster, quieter and more forgiving — fixes from real use on a Mac.

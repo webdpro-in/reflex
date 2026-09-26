@@ -365,8 +365,16 @@ export class ReflexApp {
     if (this.orchestrator.busy) {
       // "Actually, don't send it": a constraint for the running task, applied before its next action.
       if (isAmendment(text) && this.orchestrator.amend(text)) return;
-      this.hud.notice("I'm still working on the current task. Say “stop” first, or wait until it's done.", "warn");
-      return;
+      // Reflex asked something: what you say or type next is the answer (a new request replaces the question).
+      if (this.hud.answerCurrentAsk(text)) return;
+      if (!this.orchestrator.waitingForUser) {
+        this.hud.notice("I'm still working on the current task. Say “stop” first, or wait until it's done.", "warn");
+        return;
+      }
+      // A new request while Reflex waits on a confirmation: drop the old task and do the new one.
+      this.control("stop", source);
+      for (let i = 0; i < 80 && this.orchestrator.busy; i++) await new Promise((r) => setTimeout(r, 25));
+      if (this.orchestrator.busy) return;
     }
     // Work in the app the user is in *now* (voice and scripted tasks don't go through the shortcut).
     if (!this.taskbar.visible) {
@@ -606,6 +614,8 @@ export class ReflexApp {
       if (control === "resume" && !this.orchestrator.busy) return void this.resumeTask();
       const answer = parseConfirmation(text);
       if (answer && this.hud.answerCurrentConfirmation(answer)) return;
+      // Reflex asked a question out loud: the spoken reply answers it.
+      if (this.orchestrator.waitingForUser && this.hud.answerCurrentAsk(text)) return;
       // The user talking over Reflex cuts speech off (ignore Reflex hearing itself).
       if (this.tts.speaking && labelSimilarity(text, this.lastSpoken) < 0.5) this.tts.cancel();
       return;

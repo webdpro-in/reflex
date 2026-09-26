@@ -32,10 +32,12 @@ import {
   appMentioned,
   formatNumber,
   handledByRules,
+  isStandaloneRequest,
   normalizeRequest,
   parseCursorMove,
   parseSmallTalk,
   parseVoiceCommand,
+  siteLabel,
   siteSearchUrl,
   type ScreenSpot,
   isBrowserApp,
@@ -162,7 +164,19 @@ export interface TaskResult {
   reason?: string;
   metrics: TaskMetrics;
   skillSaved?: string;
+  /** The user answered a question with a new request of their own; it runs next, in place of this task. */
+  redirect?: string;
 }
+
+/** A question was answered with a complete new request ("open Notes and type hi"): do that instead. */
+class Redirected extends Error {
+  constructor(readonly request: string) {
+    super("replaced by a new request");
+  }
+}
+
+/** How long Reflex waits for an answer to a question or confirmation before pausing the task. */
+const ANSWER_TIMEOUT_MS = 3 * 60_000;
 
 type StepOutcome =
   | { kind: "ok"; element?: UIElement; observation: ScreenObservation }
@@ -370,7 +384,8 @@ export class Orchestrator {
     }
     const maxAge = this.host.settings().privacy.taskMemoryRetentionMinutes * 60_000;
     if (this.now() - cp.at > maxAge) throw new TaskFailure("That task was paused too long ago to resume safely. Please start it again.");
-    return this.execute(cp.instruction, source, cp);
+    const result = await this.execute(cp.instruction, source, cp);
+    return result.redirect ? this.execute(redactSecrets(result.redirect), source) : result;
   }
 
   /** Start a task from the task bar, voice, or presence button. */
@@ -379,7 +394,14 @@ export class Orchestrator {
     // Secrets never enter the system: not the log, HUD, voice, memory or any model.
     const text = redactSecrets(instruction.trim());
     if (!text) throw new TaskFailure("Tell me what to do.");
-    return this.execute(text, source, undefined, { ...DEFAULT_TASK_OPTIONS, ...options });
+    const opts = { ...DEFAULT_TASK_OPTIONS, ...options };
+    const result = await this.execute(text, source, undefined, opts);
+    return result.redirect ? this.execute(redactSecrets(result.redirect), source, undefined, opts) : result;
+  }
+
+  /** The running task is waiting for the user to answer a question or confirmation. */
+  get waitingForUser(): boolean {
+    return !!this.current && (this.current.status === "waiting_user" || this.current.status === "waiting_confirmation");
   }
 
   /**
@@ -519,7 +541,12 @@ export class Orchestrator {
       result = await this.complete(task);
       }
     } catch (err) {
-      result = err instanceof ConstraintReached ? await this.completeAtConstraint(task, err) : this.handleError(task, err);
+      result =
+        err instanceof ConstraintReached
+          ? await this.completeAtConstraint(task, err)
+          : err instanceof Redirected
+            ? this.redirected(task, err)
+            : this.handleError(task, err);
     } finally {
       cursor.typing(false);
       cursor.highlight(null);
@@ -572,10 +599,16 @@ export class Orchestrator {
     const { hud, cursor, audit } = this.host;
     task.metrics.finishedAt = this.now();
     if (err instanceof StopError || task.controller.signal.aborted) {
-      const kind = task.status === "paused" || task.status === "stopped" ? task.status : err instanceof StopError && err.reason === "yielded" ? "paused" : "stopped";
+      const kind =
+        task.status === "paused" || task.status === "stopped" ? task.status : err instanceof StopError && (err.reason === "yielded" || err.reason === "unanswered") ? "paused" : "stopped";
       task.status = kind;
       if (err instanceof StopError && err.reason === "yielded") {
         hud.status("You took over that step, so I paused. Say or type “resume” when you want me to continue.");
+        cursor.setState("paused");
+        this.halted = true;
+      }
+      if (err instanceof StopError && err.reason === "unanswered") {
+        hud.status("I didn't get an answer, so I paused. Say or type “resume” to continue, or ask for something else.");
         cursor.setState("paused");
         this.halted = true;
       }
@@ -746,7 +779,7 @@ export class Orchestrator {
     const search = parseSearch(text);
     if (search && (inBrowser || search.web)) {
       const url = (search.site && siteSearchUrl(search.site, search.query)) || webSearchUrl(search.query, this.host.settings().browser?.searchEngine ?? "google");
-      const where = search.site ? ` on ${search.site.replace(/\b\w/g, (c) => c.toUpperCase())}` : "";
+      const where = search.site ? ` on ${siteLabel(search.site)}` : "";
       return {
         kind: "commands",
         steps: [{ action: { name: "open", args: { url, ...(inBrowser ? { app: obs.app.name } : {}) }, description: `Search${where || " the web"} for “${search.query}”`, origin: "user" }, level: 0 }],
@@ -1059,10 +1092,18 @@ export class Orchestrator {
       if (step.status === "ask_user") {
         const reply = await this.askUser(task, step.question ?? "Can you tell me more?", [], true);
         if (!reply) throw new TaskFailure("I needed more information to continue.", "blocked");
+        // "Open Notes and type hi" as the answer is a request of its own, not a detail for the old goal.
+        if (isStandaloneRequest(reply)) throw new Redirected(reply);
         task.working += `\n(User: ${reply})`;
         continue;
       }
       const action = step.action!;
+      // Typing the same text again after it already went in would duplicate it (the model just can't
+      // see it yet): the typing is done.
+      if (action.name === "type_text" && task.executed.some((e) => e.action.name === "type_text" && e.action.args.text === action.args.text)) {
+        task.memory.notes.push(`“${clip(action.args.text ?? "", 40)}” was already typed.`);
+        return;
+      }
       const key = JSON.stringify([action.name, action.target?.label, action.args]);
       repeats = key === lastKey ? repeats + 1 : 0;
       lastKey = key;
@@ -1528,7 +1569,7 @@ export class Orchestrator {
       this.notify("confirmation_required", "Confirmation needed", summary);
       this.speak(kind === "app_permission" ? { kind: "app_permission", app: obs.app.name } : { kind: "confirmation", phrase: summary });
       const tWait = this.now();
-      const answer = await raceAbort(this.host.hud.confirm(req, task.controller.signal), task.controller.signal);
+      const answer = await this.waitForUser(task, (signal) => this.host.hud.confirm(req, signal));
       this.host.budget.addWaiting(task.budget, this.now() - tWait);
       task.status = "running";
       task.memory.pendingApproval = undefined;
@@ -1650,13 +1691,41 @@ export class Orchestrator {
     this.speak({ kind: "ask", question });
     this.notify("blocked", "Reflex has a question", question);
     const t0 = this.now();
-    const res = await raceAbort(this.host.hud.ask(question, options, allowText, task.controller.signal), task.controller.signal);
+    const res = await this.waitForUser(task, (signal) => this.host.hud.ask(question, options, allowText, signal));
     this.host.budget.addWaiting(task.budget, this.now() - t0);
     task.status = "running";
     this.host.cursor.setState("thinking");
     this.emitSnapshot();
     this.host.audit.record("ask.answer", { question: clip(question, 160), choice: res.choice, textLength: res.text?.length ?? 0 }, task.id);
     return res.choice ?? res.text?.trim();
+  }
+
+  /**
+   * Wait for the user's answer — but not forever: with no answer (e.g. voice mode was closed), the task
+   * pauses after a few minutes instead of holding Reflex busy. "Resume" brings the question back.
+   */
+  private async waitForUser<T>(task: RunningTask, ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(new StopError("unanswered")), this.host.answerTimeoutMs ?? ANSWER_TIMEOUT_MS);
+    const signal = AbortSignal.any([task.controller.signal, timeout.signal]);
+    try {
+      return await raceAbort(ask(signal), signal);
+    } catch (err) {
+      if (timeout.signal.aborted && !task.controller.signal.aborted) throw new StopError("unanswered");
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** The old task gives way to the request the user just made (quietly — the new one is shown next). */
+  private redirected(task: RunningTask, err: Redirected): TaskResult {
+    task.status = "stopped";
+    task.metrics.finishedAt = this.now();
+    this.host.checkpoints.clear(task.id);
+    this.host.audit.record("task.redirected", { to: clip(err.request, 160) }, task.id);
+    this.host.hud.status("Okay — doing that instead.");
+    return { taskId: task.id, status: "stopped", reason: "Replaced by your new request.", metrics: task.metrics, redirect: err.request };
   }
 
   private async ensureBudget(task: RunningTask): Promise<void> {

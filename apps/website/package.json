@@ -1,6 +1,6 @@
 {
   "name": "@reflex/website",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "reflex.waspid.com — the public Reflex website (static, deployable to Vercel).",
   "type": "module",

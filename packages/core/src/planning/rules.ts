@@ -543,6 +543,18 @@ const SITE_NAMES = Object.keys(SITE_SEARCH)
   .map((k) => k.replace(/ /g, "\\s+"))
   .join("|");
 
+const SITE_LABELS: Record<string, string> = {
+  youtube: "YouTube", amazon: "Amazon", github: "GitHub", wikipedia: "Wikipedia", reddit: "Reddit", "google maps": "Google Maps", maps: "Google Maps",
+  "google images": "Google Images", images: "Google Images", twitter: "X", x: "X", linkedin: "LinkedIn", "stack overflow": "Stack Overflow",
+  stackoverflow: "Stack Overflow", bing: "Bing", duckduckgo: "DuckDuckGo",
+};
+
+/** How a search site is written for people ("YouTube", not "Youtube"). */
+export function siteLabel(site: string): string {
+  const k = site.toLowerCase().replace(/\s+/g, " ");
+  return SITE_LABELS[k] ?? k.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function siteSearchUrl(site: string, query: string): string | null {
   const base = SITE_SEARCH[site.toLowerCase().replace(/\s+/g, " ")];
   return base ? base + encodeURIComponent(query.trim()) : null;
@@ -770,6 +782,16 @@ export function parseCursorMove(text: string): { spot: ScreenSpot; mine: boolean
   const map: Record<string, ScreenSpot> = { topleft: "top-left", topright: "top-right", bottomleft: "bottom-left", bottomright: "bottom-right", center: "center", centre: "center", middle: "center", top: "top", bottom: "bottom", left: "left", right: "right" };
   const spot: ScreenSpot = map[where] ?? (m[4] && /corner/i.test(m[4]) ? "bottom-right" : "center");
   return { spot, mine: /^my/i.test(m[1] ?? "") || /mouse/i.test(m[2]) };
+}
+
+/**
+ * An answer to one of Reflex's questions that is really a new request ("open Notes and type hi"),
+ * rather than a detail ("the blue one", "yes", "Sam"). It then replaces the old goal.
+ */
+export function isStandaloneRequest(reply: string): boolean {
+  const t = normalizeRequest(reply);
+  if (t.split(/\s+/).length < 2 || parseConfirmation(t)) return false;
+  return handledByRules(t) || !!parseVoiceCommand(t) || !!parseCursorMove(t);
 }
 
 /**

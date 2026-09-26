@@ -581,4 +581,45 @@ describe("Instant, quiet and forgiving (found in real use)", () => {
     expect(h.voice.said).toEqual(["Okay — speaking faster (1.20×)."]);
     expect(h.pc.gen).toBe(0);
   });
+
+  it("an answer that is a new request replaces the question (found in real use)", async () => {
+    // The model asks something odd; the user answers with what they actually want.
+    const reason = new ScriptedModel("qwen3-4b", "reason", () => step({ status: "ask_user", value: "What would you like me to do?" }));
+    const h = makeHarness({ world: "computer", pool: { reason } });
+    h.hud.askAnswer = () => ({ text: "open notes and type hi" });
+    const r = await h.orch.start("Do you want to keep this new document untitled?", "voice");
+    expect(r.status).toBe("completed");
+    expect(h.pc.notes.at(-1)).toBe("hi");
+    expect(h.pc.notes).toHaveLength(3);
+    expect(reason.calls).toHaveLength(1);
+    expect(h.orch.busy).toBe(false);
+  });
+
+  it("never waits forever for an answer: an unanswered question pauses the task", async () => {
+    const reason = new ScriptedModel("qwen3-4b", "reason", () => step({ status: "ask_user", value: "Which one?" }));
+    const h = makeHarness({ world: "computer", pool: { reason } });
+    (h.orch as unknown as { host: { answerTimeoutMs: number } }).host.answerTimeoutMs = 40;
+    h.hud.askAnswer = (() => new Promise(() => undefined)) as unknown as typeof h.hud.askAnswer;
+    const r = await h.orch.start("find my latest invoice and pay it", "voice");
+    expect(r.status).toBe("paused");
+    expect(h.orch.busy).toBe(false);
+    expect(h.hud.statuses.at(-1)).toMatch(/didn't get an answer/);
+  });
+
+  it("never types the same text twice, and never 'types into' a button", async () => {
+    let n = 0;
+    const reason = new ScriptedModel("qwen3-4b", "reason", (req) => {
+      if (!req.schema.properties?.status) return { kind: "app_task", app: "", intent: "x", confidence: 0.9 };
+      n++;
+      // The model keeps proposing to type "hi" — once aimed at a button.
+      return step({ action: "type_text", element: n === 1 ? idOf(req.prompt, "New Note") : "", value: "hi", description: "Type hi" });
+    });
+    const h = makeHarness({ world: "computer", pool: { reason } });
+    h.pc.front = "Notes";
+    h.pc.noteBodyFocused = true;
+    const r = await h.orch.start("put a greeting in the note that's open", "text");
+    expect(r.status).toBe("completed");
+    expect(h.pc.notes[0]).toBe("Groceries: milk, eggs" + "hi");
+    expect(h.pc.log.filter((l) => l.startsWith("type_text"))).toEqual(["type_text::hi"]);
+  });
 });

@@ -156,6 +156,16 @@ export class HudController implements HudPresenter {
     return null;
   }
 
+  /** Answer the open question with what the user just said or typed (voice, the task bar). */
+  answerCurrentAsk(text: string): boolean {
+    for (const p of this.pending.values()) {
+      if (p.kind !== "ask") continue;
+      const choice = p.options.find((o) => o.toLowerCase() === text.trim().toLowerCase().replace(/[.!]+$/, ""));
+      return this.reply(p.id, choice ? { choice } : { text });
+    }
+    return false;
+  }
+
   get hasPrompt(): boolean {
     return this.pending.size > 0;
   }

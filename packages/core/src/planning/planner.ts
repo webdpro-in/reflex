@@ -244,7 +244,9 @@ export class Planner {
       case "type_text": {
         const text = value.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
         if (!text) throw new Error("type_text needs text");
-        action = { name: "type_text", ...(target ? { target } : {}), args: { text } };
+        // Keystrokes only go to a text field; "type into the View Options button" means the focused field.
+        const typeTarget = el && (el.role === "textbox" || el.role === "searchbox" || (el.role === "combobox" && el.states.editable)) ? target : undefined;
+        action = { name: "type_text", ...(typeTarget ? { target: typeTarget } : {}), args: { text } };
         break;
       }
       case "select":
