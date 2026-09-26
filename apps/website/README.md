@@ -13,7 +13,7 @@ npm run website            # from the repo root → http://localhost:4321
 1. In Vercel, **Add New → Project**, import this Git repository.
 2. **Root Directory:** `apps/website`. Framework preset: **Other**. Vercel reads `vercel.json` (no install step; build = `node build.mjs`; output = `public`).
 3. **Environment variables:**
-   - `REFLEX_RELEASES_REPO` = `DurgaPrashad/Reflex` (the GitHub repository whose Releases hold the installers).
+   - `REFLEX_RELEASES_REPO` = `webdpro-in/reflex` (the GitHub repository whose Releases hold the installers).
    - `GITHUB_TOKEN` (optional) — a fine-grained read-only token, only to raise GitHub's API rate limit (60/hour/IP without it; responses are cached for 5 minutes).
 4. Deploy.
 

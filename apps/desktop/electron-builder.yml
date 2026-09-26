@@ -49,8 +49,8 @@ electronFuses:
 # Releases and auto-updates come from GitHub Releases (the website reads the same release).
 publish:
   - provider: github
-    owner: DurgaPrashad
-    repo: Reflex
+    owner: webdpro-in
+    repo: reflex
     releaseType: release
 
 mac:
