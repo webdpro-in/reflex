@@ -1,0 +1,141 @@
+appId: com.waspid.reflex
+productName: Reflex
+copyright: Copyright © 2026 WASPID
+artifactName: "Reflex-${version}-${os}-${arch}.${ext}"
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - "!dist/**/*.map"
+  - package.json
+
+extraResources:
+  # Native accessibility helpers live outside the asar so they can be executed.
+  - from: native/windows
+    to: native/windows
+    filter: ["*.ps1"]
+  - from: native/linux
+    to: native/linux
+    filter: ["*.py"]
+  # Bundled models: Qwen3-0.6B (local AI) and Whisper base.en (speech) — Reflex works offline
+  # right after install. Fetched by `npm run fetch-models`; Qwen3-4B is downloaded on first run.
+  - from: resources/models
+    to: models
+    filter: ["**/*", "!**/*.partial"]
+
+# llama.cpp native binaries must be loadable from disk.
+asarUnpack:
+  - "**/node_modules/node-llama-cpp/**"
+  - "**/node_modules/@node-llama-cpp/**"
+
+npmRebuild: false
+afterPack: scripts/after-pack.cjs
+afterSign: scripts/after-sign.cjs
+
+# Security hardening (Electron fuses). Reflex holds Accessibility and Microphone permissions, so its
+# binary must never run as a plain Node.js interpreter or accept debugging/NODE_OPTIONS injection
+# (that would let other local software borrow those permissions).
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+
+# Releases and auto-updates come from GitHub Releases (set GH_OWNER / GH_REPO, or the CI's repository).
+publish:
+  - provider: github
+    owner: ${env.GH_OWNER}
+    repo: ${env.GH_REPO}
+    releaseType: release
+
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extraResources:
+    - from: native/bin
+      to: native/bin
+      filter: ["reflex-ax*"]
+  extendInfo:
+    LSUIElement: true
+    NSMicrophoneUsageDescription: Reflex listens when you talk to it (voice mode or dictation). Speech is recognized on your Mac; no audio leaves it.
+    NSAccessibilityUsageDescription: Reflex reads app interfaces and presses buttons through Accessibility, without moving your pointer.
+    NSAppleEventsUsageDescription: Reflex opens web pages in the browser you ask for.
+  # Set CSC_LINK / CSC_KEY_PASSWORD and APPLE_API_KEY / APPLE_API_KEY_ID / APPLE_API_ISSUER in CI to sign and notarize.
+  notarize: false
+
+dmg:
+  title: Reflex ${version}
+  contents:
+    - x: 150
+      y: 200
+    - x: 410
+      y: 200
+      type: link
+      path: /Applications
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: msi
+      arch: [x64]
+  # Set CSC_LINK / CSC_KEY_PASSWORD (or Azure Trusted Signing) in CI to sign.
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Reflex
+  deleteAppDataOnUninstall: false
+
+msi:
+  oneClick: false
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Reflex
+
+linux:
+  executableName: reflex
+  icon: build/icons
+  category: Utility
+  synopsis: An AI that can see, understand and act on your computer
+  description: Reflex performs tasks in your apps and browser with its own cursor, runs local AI models offline, learns workflows, and asks before anything sensitive.
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+    - target: rpm
+      arch: [x64]
+  maintainer: WASPID <support@waspid.com>
+
+deb:
+  depends:
+    - python3-gi
+    - gir1.2-atspi-2.0
+    - at-spi2-core
+  recommends:
+    - speech-dispatcher
+
+rpm:
+  depends:
+    - python3-gobject
+    - at-spi2-core

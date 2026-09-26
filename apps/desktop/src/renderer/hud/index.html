@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Reflex</title>
+    <link rel="stylesheet" href="../shared/base.css" />
+    <link rel="stylesheet" href="../shared/command.css" />
+    <link rel="stylesheet" href="hud.css" />
+  </head>
+  <body>
+    <div id="card" class="cs-panel hidden" role="region" aria-label="Reflex">
+      <header id="top">
+        <span id="mark"></span>
+        <div id="chat-title">Reflex</div>
+        <div id="tools">
+          <button id="new-chat" class="cs-icon-btn" title="New chat" aria-label="New chat"></button>
+          <button id="toggle" class="cs-icon-btn" title="Show chats" aria-label="Show chats"></button>
+          <button id="close" class="cs-icon-btn" title="Hide" aria-label="Hide"></button>
+        </div>
+      </header>
+      <div id="main">
+        <aside id="chats" aria-label="Past chats">
+          <div class="chats-head"><span>Chats</span></div>
+          <ul id="chat-list"></ul>
+        </aside>
+        <section id="thread" aria-live="polite">
+          <div id="messages"></div>
+          <div id="live" class="hidden">
+            <div id="live-head">
+              <div id="title">
+                <div id="instruction"></div>
+                <div id="status"></div>
+              </div>
+              <div id="controls">
+                <button id="pause" class="cs-icon-btn" title="Pause" aria-label="Pause"></button>
+                <button id="resume" class="cs-icon-btn hidden" title="Resume" aria-label="Resume"></button>
+                <button id="stop" class="cs-icon-btn" title="Stop (⌃⌥Esc)" aria-label="Stop"></button>
+              </div>
+            </div>
+            <div id="progress" class="off"><div id="bar"></div></div>
+            <div id="prompt"></div>
+            <div id="report"></div>
+            <ul id="notices"></ul>
+          </div>
+          <p id="empty" class="hidden">No messages yet. Press ⌥Space and tell Reflex what to do.</p>
+        </section>
+      </div>
+      <div id="grip" title="Drag to resize" aria-hidden="true"></div>
+    </div>
+    <script src="hud.js"></script>
+  </body>
+</html>

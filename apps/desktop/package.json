@@ -1,0 +1,39 @@
+{
+  "name": "@reflex/desktop",
+  "productName": "Reflex",
+  "version": "1.1.0",
+  "private": true,
+  "description": "WASPID Reflex \u2014 an AI that can see, understand and act on your computer.",
+  "author": "WASPID <support@waspid.com>",
+  "homepage": "https://reflex.waspid.com",
+  "type": "module",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:native": "node scripts/build-native.mjs",
+    "dev": "node scripts/build.mjs && node scripts/launch.mjs",
+    "start": "node scripts/launch.mjs",
+    "demo": "node scripts/build.mjs && node scripts/launch.mjs --demo",
+    "dist:mac": "node scripts/build-native.mjs && node scripts/fetch-models.mjs && node scripts/ensure-llama-binaries.mjs && node scripts/build.mjs && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --config electron-builder.yml --publish never",
+    "dist:win": "node scripts/fetch-models.mjs && node scripts/build.mjs && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win --config electron-builder.yml --publish never",
+    "dist:linux": "node scripts/fetch-models.mjs && node scripts/build.mjs && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --linux --config electron-builder.yml --publish never",
+    "typecheck": "tsc -p . --noEmit",
+    "selftest": "node scripts/build.mjs && node scripts/launch.mjs --selftest",
+    "icons": "node scripts/icons.mjs",
+    "fetch-models": "node scripts/fetch-models.mjs",
+    "dist:cross": "node scripts/fetch-models.mjs && node scripts/ensure-llama-binaries.mjs --for=linux,win && node scripts/build.mjs && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --linux AppImage deb rpm --x64 --config electron-builder.yml --config.toolsets.appimage=1.0.3 --publish never && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win nsis --x64 --config electron-builder.yml --config.toolsets.nsis=1.2.1 --config.win.signAndEditExecutable=false --publish never",
+    "e2e": "node scripts/e2e.mjs"
+  },
+  "dependencies": {
+    "node-llama-cpp": "^3.21.1",
+    "electron-updater": "^6.8.9"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^0.128.0",
+    "@huggingface/transformers": "^4.3.0",
+    "@types/ws": "^8.18.1",
+    "electron": "44.4.5",
+    "electron-builder": "^26.15.3",
+    "ws": "^8.21.3"
+  }
+}

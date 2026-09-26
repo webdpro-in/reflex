@@ -1,0 +1,14 @@
+{
+  "name": "@reflex/core",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Platform-agnostic Reflex runtime: permission kernel, autonomy budget, skill memory, learning mode, model routing, orchestrator.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p . --noEmit",
+    "test": "vitest run --root ../.. packages/core"
+  }
+}

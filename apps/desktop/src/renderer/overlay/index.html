@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Reflex cursor</title>
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <div id="aura" aria-hidden="true"><div class="glow"></div></div>
+    <div id="stage">
+      <div id="highlight"></div>
+      <canvas id="fx"></canvas>
+      <div id="cursor" class="hidden">
+        <div id="body">
+          <svg id="arrow" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+            <defs>
+              <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                <feDropShadow dx="0" dy="1.2" stdDeviation="1.4" flood-color="#000" flood-opacity="0.35" />
+              </filter>
+            </defs>
+            <path id="shape" d="M6 3.5 L26 16.2 L16.6 17.8 L12.2 27.4 Z" fill="var(--accent)" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" filter="url(#glow)" />
+            <g id="eyes">
+              <g class="eye" transform="translate(12.4 14.6)"><circle r="2.05" fill="#fff" /><circle class="pupil" r="0.95" fill="#1b1830" /></g>
+              <g class="eye" transform="translate(16.4 16.2)"><circle r="2.05" fill="#fff" /><circle class="pupil" r="0.95" fill="#1b1830" /></g>
+            </g>
+          </svg>
+          <div id="halo"></div>
+        </div>
+        <div id="badge"></div>
+      </div>
+    </div>
+    <script src="overlay.js"></script>
+  </body>
+</html>

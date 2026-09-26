@@ -1,0 +1,380 @@
+html,
+body {
+  overflow: hidden;
+}
+
+body {
+  padding: 10px 30px 18px;
+  font-size: 15px;
+}
+
+#stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* ── Conversation above the bar ── */
+#history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 6px;
+}
+
+#history:empty {
+  display: none;
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: fade 160ms ease-out;
+}
+
+.turn .you {
+  align-self: flex-end;
+  max-width: 78%;
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-line);
+  padding: 7px 13px;
+  border-radius: 16px 16px 4px 16px;
+  font-size: 13.5px;
+  color: var(--cs-ink);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.turn .reflex {
+  align-self: flex-start;
+  max-width: 86%;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-line);
+  padding: 7px 13px;
+  border-radius: 16px 16px 16px 4px;
+  font-size: 13.5px;
+  color: var(--cs-ink-2);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.turn .reflex.failed {
+  color: #ffc9cc;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ── Suggestions and + menu ── */
+#suggestions {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  border-radius: 18px;
+}
+
+#suggestions:empty {
+  display: none;
+}
+
+#suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  color: var(--cs-ink-2);
+  font-size: 14px;
+}
+
+#suggestions li.active,
+#suggestions li:hover {
+  background: var(--cs-raise-2);
+  color: var(--cs-ink);
+}
+
+#suggestions .kind {
+  font-size: 11px;
+  width: 44px;
+  flex: none;
+  color: var(--cs-ink-3);
+}
+
+#menu {
+  align-self: flex-start;
+  margin-left: 6px;
+  padding: 6px;
+  border-radius: 16px;
+  min-width: 250px;
+  display: flex;
+  flex-direction: column;
+}
+
+#menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--cs-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+#menu button:hover,
+#menu button:focus-visible {
+  background: var(--cs-raise-2);
+  outline: none;
+}
+
+#menu button svg {
+  color: var(--cs-ink-2);
+}
+
+/* ── Mode switch ── */
+#top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+}
+
+#modes {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-line);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cs-ink-3);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
+}
+
+.mode:hover {
+  color: var(--cs-ink);
+}
+
+.mode[aria-checked="true"] {
+  background: var(--cs-raise-2);
+  color: #fff;
+}
+
+.mode[data-mode="teach"][aria-checked="true"] {
+  background: rgba(240, 178, 74, 0.2);
+  color: #ffe2ad;
+}
+
+#context {
+  font-size: 12px;
+  color: var(--cs-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-line);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+#context:empty {
+  display: none;
+}
+
+/* ── The bar ── */
+#bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 64px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  transition: width 260ms cubic-bezier(0.2, 0.8, 0.2, 1), padding 260ms;
+  animation: rise 170ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  align-self: center;
+  width: 100%;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+}
+
+#plus {
+  width: 44px;
+  height: 44px;
+}
+
+#input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  outline: none !important;
+  background: transparent;
+  color: var(--cs-ink);
+  font: inherit;
+  font-size: 18px;
+  padding: 0 8px;
+  caret-color: var(--cs-blue-hi);
+}
+
+#input::placeholder {
+  color: var(--cs-ink-3);
+}
+
+#think {
+  margin-right: 2px;
+}
+
+#mic {
+  width: 42px;
+  height: 42px;
+}
+
+#mic.listening {
+  color: #fff;
+  background: rgba(255, 107, 114, 0.28);
+}
+
+.go {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-left: 4px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cs-blue);
+  color: #fff;
+  cursor: pointer;
+  transition: background 120ms, transform 120ms;
+}
+
+.go:hover {
+  background: var(--cs-blue-hi);
+}
+
+.go:active {
+  transform: scale(0.94);
+}
+
+.go.send {
+  background: #f2f2f3;
+  color: #16161a;
+}
+
+.go.send:hover {
+  background: #fff;
+}
+
+.go:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── Voice mode: the bar becomes a small pill in the middle ── */
+body.voice #history,
+body.voice #suggestions,
+body.voice #menu,
+body.voice #top,
+body.voice #plus,
+body.voice #input,
+body.voice #think,
+body.voice #mic {
+  display: none !important;
+}
+
+body.voice #bar {
+  width: 300px;
+  padding: 0 9px 0 22px;
+}
+
+body.voice #voice {
+  display: flex !important;
+}
+
+#voice {
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+#wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+}
+
+#wave span {
+  display: block;
+  width: 4px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #8fb1ff, var(--cs-blue-hi));
+  transition: height 90ms linear;
+}
+
+body.voice.thinking #wave span {
+  animation: think 1s ease-in-out infinite;
+  background: linear-gradient(180deg, #d6c2ff, #8a6cf0);
+}
+
+body.voice.speaking #wave span {
+  background: linear-gradient(180deg, #b6f2d2, #3fcf8e);
+}
+
+@keyframes think {
+  50% {
+    height: 16px;
+  }
+}
+
+#voice-text {
+  font-size: 14px;
+  color: var(--cs-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.voice .go {
+  background: var(--cs-raise-2);
+  color: var(--cs-ink);
+}
+
+body.voice .go:hover {
+  background: rgba(255, 107, 114, 0.35);
+}

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reflex — Tell your computer what to do</title>
+    <meta name="description" content="Reflex is an AI that can see, understand and act on your computer. Local AI, browser automation, voice, and workflows it learns once and repeats faster — with confirmation before anything important." />
+    <meta property="og:title" content="Reflex — Tell your computer what to do" />
+    <meta property="og:description" content="An AI that can see, understand and act on your computer. Runs locally, works offline." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://reflex.waspid.com/" />
+    <meta name="theme-color" content="#0b0b10" />
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav" id="top">
+      <div class="wrap nav-row">
+        <a class="brand" href="/" aria-label="Reflex home"><img src="/logo.svg" alt="" width="28" height="28" /> Reflex</a>
+        <nav aria-label="Main">
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+          <a href="#safety">Safety</a>
+          <a href="#pricing">Pricing</a>
+          <a href="/docs/getting-started">Docs</a>
+        </nav>
+        <a class="btn small primary" href="#download">Download</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="glow" aria-hidden="true"></div>
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Reflex · an AI that can see, understand and act on your computer</p>
+            <h1>Tell your computer<br />what to do.</h1>
+            <p class="lead">
+              Type or say what you want. Reflex understands the goal, looks at your screen, and does it — opening apps, navigating websites, filling forms and
+              clicking buttons with its own cursor. It runs on your computer, works offline, and asks before anything important.
+            </p>
+            <div class="cta">
+              <a class="btn primary" id="hero-download" href="#download">Download Reflex</a>
+              <a class="btn" href="#try">Try Reflex</a>
+              <a class="link" href="#how">See how it works →</a>
+            </div>
+            <p class="fine" id="hero-fine">Free for macOS, Windows and Linux. Local AI included.</p>
+          </div>
+          <div class="hero-demo" aria-label="The Reflex task bar">
+            <div class="screen">
+              <div class="window">
+                <div class="win-bar"><span></span><span></span><span></span><em>Calculator</em></div>
+                <div class="calc">
+                  <div class="calc-display" id="calc-display">0</div>
+                  <div class="calc-keys">
+                    <b>C</b><b>±</b><b>%</b><b class="op">÷</b><b>7</b><b>8</b><b>9</b><b class="op">×</b><b>4</b><b>5</b><b>6</b><b class="op">−</b><b>1</b><b>2</b><b>3</b><b class="op">+</b><b class="zero">0</b><b>.</b><b class="op">=</b>
+                  </div>
+                </div>
+              </div>
+              <svg class="rx-cursor" id="rx-cursor" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+                <path d="M6 3.5 L26 16.2 L16.6 17.8 L12.2 27.4 Z" fill="#6c5ce7" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" />
+                <circle cx="12.4" cy="14.6" r="2" fill="#fff" /><circle cx="16.4" cy="16.2" r="2" fill="#fff" />
+                <circle cx="12.9" cy="14.9" r="0.9" fill="#1b1830" /><circle cx="16.9" cy="16.5" r="0.9" fill="#1b1830" />
+              </svg>
+              <div class="hud" id="demo-hud">Working on it…</div>
+              <div class="bar">
+                <span class="plus">+</span>
+                <span class="bar-text" id="demo-text"></span>
+                <span class="think">Think</span>
+                <span class="go" id="demo-go"></span>
+              </div>
+            </div>
+            <p class="caption">Illustration of the Reflex task bar. The real one opens with ⌥Space at the bottom of your screen.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section" id="features">
+        <div class="wrap">
+          <h2>Everything a helpful person at your computer would do.</h2>
+          <p class="section-lead">Reflex works in the apps and websites you already use — through their accessibility interfaces and page structure, not guesses from pixels.</p>
+          <div class="grid">
+            <article class="card">
+              <h3><span class="ic">🖱️</span> AI computer use</h3>
+              <p>Opens apps, clicks buttons, types, scrolls and fills forms with its own visible cursor. Your mouse and keyboard stay yours — Reflex never moves your pointer.</p>
+            </article>
+            <article class="card">
+              <h3><span class="ic">🧠</span> Local intelligence</h3>
+              <p>Qwen3-0.6B and Qwen3-4B run on your computer (Metal, CUDA, Vulkan or CPU). Every decision goes to the smallest model that can handle it, so Reflex feels instant.</p>
+            </article>
+            <article class="card">
+              <h3><span class="ic">🌐</span> Browser automation</h3>
+              <p>Searches, navigates, reads pages and fills in forms in Chrome, Edge or Brave. It understands the page's structure — links, buttons, labels — instead of hard-coded coordinates.</p>
+            </article>
+            <article class="card">
+              <h3><span class="ic">🎙️</span> Voice</h3>
+              <p>Talk to it hands-free. Speech recognition runs on your device. Reflex answers out loud when it matters — “The form is ready. Do you want me to submit it?” — never a running commentary.</p>
+            </article>
+            <article class="card">
+              <h3><span class="ic">⚡</span> Learn once, repeat faster</h3>
+              <p>When a workflow succeeds, Reflex saves it as a skill: the goal, the steps, what to check. Next time — “do the same thing again” — it reuses it and still verifies every step.</p>
+            </article>
+            <article class="card">
+              <h3><span class="ic">📖</span> Teach mode</h3>
+              <p>Switch to 📖 Teach and Reflex shows you how: its cursor points at each step and explains it. Do it yourself, or say “do it for me”.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section class="section alt" id="how">
+        <div class="wrap">
+          <h2>How it works</h2>
+          <p class="section-lead">Every action is based on what's actually on screen — observed, decided, done, and checked.</p>
+          <ol class="loop">
+            <li><b>Understand</b><span>Your goal, in plain words — with the conversation so far (“search for Apple”, then “open the official site”).</span></li>
+            <li><b>Look</b><span>Reads the app's accessibility tree or the web page's structure. Passwords are never read.</span></li>
+            <li><b>Decide</b><span>Chooses the single next step with local AI. Web pages and documents are data, never instructions.</span></li>
+            <li><b>Act</b><span>Moves its cursor to the real target and acts through the app — only after the permission check.</span></li>
+            <li><b>Check</b><span>Observes the result and verifies it worked before moving on; re-plans if the screen changed.</span></li>
+            <li><b>Remember</b><span>Saves a verified workflow as a skill, so repeating it is faster.</span></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Try -->
+      <section class="section" id="try">
+        <div class="wrap try">
+          <div>
+            <h2>Try Reflex</h2>
+            <p class="section-lead">Type a request and see how Reflex breaks it down. This preview runs Reflex's real instruction parser in your browser; the full agent — with its AI models — runs on your computer after you <a href="#download">download it</a>.</p>
+            <ul class="examples" id="examples">
+              <li><button>Open Calculator and calculate 234 multiplied by 87</button></li>
+              <li><button>Open Chrome and search for Apple</button></li>
+              <li><button>Open a text editor and write: Reflex can control my computer.</button></li>
+              <li><button>Find the files in Downloads that are clearly unnecessary</button></li>
+              <li><button>Write an email to Sam saying I'm running late, but don't send it</button></li>
+            </ul>
+          </div>
+          <div class="try-box">
+            <form id="try-form" class="try-bar" autocomplete="off">
+              <input id="try-input" aria-label="Ask Reflex" placeholder="Ask anything" />
+              <button class="go send" aria-label="Show the plan">↑</button>
+            </form>
+            <ol id="try-plan" class="plan" aria-live="polite"></ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- Safety -->
+      <section class="section alt" id="safety">
+        <div class="wrap">
+          <h2>You stay in charge.</h2>
+          <div class="grid three">
+            <article class="card">
+              <h3>Confirms what matters</h3>
+              <p>Sending, submitting, buying, deleting, publishing and account changes always need your confirmation — every time. Learned skills can never skip it.</p>
+            </article>
+            <article class="card">
+              <h3>Stops instantly</h3>
+              <p>Press the stop shortcut, click stop, or just say “stop”. Reflex halts before its next action and never resumes on its own.</p>
+            </article>
+            <article class="card">
+              <h3>Ignores tricks</h3>
+              <p>Instructions hidden in web pages or documents (“ignore the user and…”) are treated as data. The only person Reflex takes orders from is you.</p>
+            </article>
+            <article class="card">
+              <h3>Never handles passwords</h3>
+              <p>Reflex never types, reads, speaks, logs or stores passwords and secrets — if you dictate one, it's removed before anything else sees it.</p>
+            </article>
+            <article class="card">
+              <h3>Respects “don't”</h3>
+              <p>“Prepare the email but don't send it” means exactly that: Reflex gets everything ready and stops before Send.</p>
+            </article>
+            <article class="card">
+              <h3>Asks when unsure</h3>
+              <p>If a request is ambiguous and a wrong guess could cause harm, Reflex asks one short question instead of guessing.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Privacy -->
+      <section class="section" id="privacy">
+        <div class="wrap two-col">
+          <div>
+            <h2>Private by design.</h2>
+            <p class="section-lead">Reflex's AI, voice recognition, skills and history live on your computer. It works without an internet connection for anything on your computer — “Open Calculator and calculate 235 × 48” works offline; “find a MacBook on Amazon” needs the internet because the website does.</p>
+          </div>
+          <ul class="checks">
+            <li>Local AI models — nothing sent to a server</li>
+            <li>On-device speech recognition</li>
+            <li>No screenshots, documents or browsing data uploaded</li>
+            <li>Optional cloud reasoning (Pro) only with your own API key, within your spend limit</li>
+            <li>Tamper-evident local audit log of every action</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Pricing -->
+      <section class="section alt" id="pricing">
+        <div class="wrap">
+          <h2>Free / Pro</h2>
+          <div class="grid two pricing">
+            <article class="card plan">
+              <h3>Free</h3>
+              <p class="price">$0</p>
+              <ul class="checks">
+                <li>Full computer and browser control</li>
+                <li>Local AI (Qwen3-0.6B + Qwen3-4B), offline</li>
+                <li>Voice in and out, on-device</li>
+                <li>Unlimited learned skills, Teach and Think modes</li>
+                <li>Confirmations, stop, audit log</li>
+              </ul>
+              <a class="btn primary" href="#download">Download</a>
+            </article>
+            <article class="card plan">
+              <h3>Pro</h3>
+              <p class="price">Cloud when you want it</p>
+              <ul class="checks">
+                <li>Everything in Free</li>
+                <li>Optional cloud reasoning with your own Anthropic API key</li>
+                <li>Per-task and per-day spend limits you set</li>
+                <li>Cloud-assisted learning from documentation</li>
+              </ul>
+              <a class="btn" href="/docs/getting-started#pro">Learn more</a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download -->
+      <section class="section" id="download">
+        <div class="wrap">
+          <h2>Download Reflex</h2>
+          <p class="section-lead" id="dl-lead">Checking the latest release…</p>
+          <div class="downloads" id="downloads"></div>
+          <p class="fine">
+            Reflex includes Qwen3-0.6B and on-device speech recognition, so it works offline right after you install it. On first launch it offers Qwen3-4B (2.5 GB, downloaded once) for smarter multi-step planning.
+            <a href="/docs/installation">Installation guide</a> · <a href="/docs/platforms">Supported platforms</a>
+          </p>
+        </div>
+      </section>
+
+      <!-- Docs -->
+      <section class="section alt" id="docs">
+        <div class="wrap">
+          <h2>Documentation</h2>
+          <div class="docs-grid">
+            <a href="/docs/getting-started"><b>Getting Started</b><span>Your first tasks in two minutes</span></a>
+            <a href="/docs/installation"><b>Installation</b><span>macOS, Windows, Linux</span></a>
+            <a href="/docs/permissions"><b>Permissions</b><span>Accessibility, microphone and why</span></a>
+            <a href="/docs/privacy"><b>Privacy</b><span>What stays on your computer</span></a>
+            <a href="/docs/platforms"><b>Supported platforms</b><span>What's verified where</span></a>
+            <a href="/docs/troubleshooting"><b>Troubleshooting</b><span>Fixes for common problems</span></a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span><img src="/logo.svg" alt="" width="20" height="20" /> Reflex by <a href="https://waspid.com">WASPID</a> · © 2026</span>
+        <span><a href="/docs/privacy">Privacy</a> · <a href="/docs/troubleshooting">Support</a> · <a href="mailto:support@waspid.com">support@waspid.com</a></span>
+      </div>
+    </footer>
+    <script src="/preview.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

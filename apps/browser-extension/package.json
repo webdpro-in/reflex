@@ -1,0 +1,14 @@
+{
+  "name": "@reflex/browser-extension",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reflex browser extension: DOM perception and pointer-free web actions for the Reflex desktop app.",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.0"
+  }
+}

@@ -1,0 +1,139 @@
+/* The command surface: task bar, voice pill and HUD share this dark, glassy look. */
+:root {
+  --cs-bg: rgba(33, 33, 35, 0.94);
+  --cs-bg-solid: #212123;
+  --cs-raise: rgba(255, 255, 255, 0.06);
+  --cs-raise-2: rgba(255, 255, 255, 0.1);
+  --cs-line: rgba(255, 255, 255, 0.09);
+  --cs-line-2: rgba(255, 255, 255, 0.16);
+  --cs-ink: #f2f2f3;
+  --cs-ink-2: #c5c5ca;
+  --cs-ink-3: #8e8e95;
+  --cs-blue: #3b6bd6;
+  --cs-blue-hi: #4d7ce6;
+  --cs-good: #3fcf8e;
+  --cs-warn: #f0b24a;
+  --cs-bad: #ff6b72;
+  --cs-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: transparent;
+  color: var(--cs-ink);
+}
+
+.cs-panel {
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-line);
+  box-shadow: var(--cs-shadow);
+  backdrop-filter: blur(28px) saturate(1.3);
+  -webkit-backdrop-filter: blur(28px) saturate(1.3);
+}
+
+.cs-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cs-ink);
+  cursor: pointer;
+  transition: background 120ms, color 120ms, transform 120ms;
+}
+
+.cs-icon-btn:hover {
+  background: var(--cs-raise-2);
+}
+
+.cs-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.cs-icon-btn:focus-visible,
+.cs-chip:focus-visible,
+.cs-btn:focus-visible {
+  outline: 2px solid var(--cs-blue-hi);
+  outline-offset: 2px;
+}
+
+.cs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cs-ink-2);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 120ms, color 120ms, border-color 120ms;
+}
+
+.cs-chip:hover {
+  background: var(--cs-raise);
+  color: var(--cs-ink);
+}
+
+.cs-chip.on {
+  color: #fff;
+  background: rgba(59, 107, 214, 0.22);
+  border-color: rgba(77, 124, 230, 0.55);
+}
+
+.cs-btn {
+  font: inherit;
+  font-size: 13.5px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--cs-line-2);
+  background: var(--cs-raise);
+  color: var(--cs-ink);
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms;
+}
+
+.cs-btn:hover {
+  background: var(--cs-raise-2);
+}
+
+.cs-btn.primary {
+  background: var(--cs-blue);
+  border-color: var(--cs-blue);
+  color: #fff;
+}
+
+.cs-btn.primary:hover {
+  background: var(--cs-blue-hi);
+}
+
+.cs-btn.danger {
+  background: rgba(255, 107, 114, 0.14);
+  border-color: rgba(255, 107, 114, 0.5);
+  color: #ffd9db;
+}
+
+.cs-btn.danger.primary {
+  background: #d9434d;
+  border-color: #d9434d;
+  color: #fff;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

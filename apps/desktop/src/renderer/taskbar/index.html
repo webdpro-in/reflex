@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Reflex</title>
+    <link rel="stylesheet" href="../shared/base.css" />
+    <link rel="stylesheet" href="../shared/command.css" />
+    <link rel="stylesheet" href="taskbar.css" />
+  </head>
+  <body>
+    <div id="stack">
+      <ul id="suggestions" class="cs-panel" role="listbox" aria-label="Suggestions"></ul>
+      <div id="menu" class="cs-panel hidden" role="menu"></div>
+      <div id="top">
+        <div id="modes" role="radiogroup" aria-label="How Reflex works">
+          <button id="mode-fast" class="mode" role="radio" data-mode="fast" title="Fast — Reflex does the task for you"></button>
+          <button id="mode-teach" class="mode" role="radio" data-mode="teach" title="Teach — Reflex shows and explains every step"></button>
+        </div>
+        <span id="context"></span>
+      </div>
+      <div id="bar" class="cs-panel">
+        <button id="plus" class="cs-icon-btn" title="More" aria-label="More options" aria-haspopup="menu"></button>
+        <input id="input" type="text" autocomplete="off" spellcheck="false" placeholder="Ask anything" aria-label="Tell Reflex what to do" />
+        <div id="voice" class="hidden" aria-live="polite">
+          <div id="wave"></div>
+          <span id="voice-text">Listening…</span>
+        </div>
+        <button id="think" class="cs-chip" title="Think — reason more carefully (slower)" aria-pressed="false"><span>Think</span></button>
+        <button id="mic" class="cs-icon-btn" title="Dictate" aria-label="Dictate"></button>
+        <button id="go" class="go" title="Voice mode" aria-label="Voice mode"></button>
+      </div>
+    </div>
+    <script src="taskbar.js"></script>
+  </body>
+</html>

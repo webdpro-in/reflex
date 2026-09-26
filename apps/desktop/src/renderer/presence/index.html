@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Reflex</title>
+    <style>
+      :root {
+        --accent: #6c5ce7;
+      }
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        overflow: hidden;
+        user-select: none;
+      }
+      #ring {
+        position: fixed;
+        inset: 4px;
+        border-radius: 50%;
+        background: rgba(20, 18, 32, 0.86);
+        border: 2px solid rgba(255, 255, 255, 0.18);
+        display: grid;
+        place-items: center;
+        -webkit-app-region: drag;
+        transition: border-color 200ms, box-shadow 200ms;
+      }
+      #btn {
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        -webkit-app-region: no-drag;
+        cursor: pointer;
+      }
+      .working #ring {
+        border-color: var(--accent);
+        box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent);
+      }
+      .waiting #ring {
+        border-color: #f0a020;
+      }
+      .paused #ring {
+        border-color: #8a889e;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="ring"><div id="btn" title="Ask Reflex" role="button" aria-label="Ask Reflex"></div></div>
+    <script src="presence.js"></script>
+  </body>
+</html>

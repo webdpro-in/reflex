@@ -1,0 +1,90 @@
+name: Release
+
+# Push a tag like v1.1.0 (or run manually) to build every installer on its native OS and publish
+# them to GitHub Releases. The website (reflex.waspid.com) and the in-app updater read that release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  installers:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            target: --mac --arm64 --x64
+          - os: windows-latest
+            target: --win --x64
+          - os: ubuntu-22.04
+            target: --linux --x64
+    runs-on: ${{ matrix.os }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_OWNER: ${{ github.repository_owner }}
+      GH_REPO: ${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools
+      - name: Native helper and both Mac architectures' llama.cpp binaries
+        if: runner.os == 'macOS'
+        run: |
+          npm run build:native -w @reflex/desktop
+          node apps/desktop/scripts/ensure-llama-binaries.mjs
+      - name: Bundled models (Qwen3-0.6B, Whisper base.en)
+        run: npm run fetch-models -w @reflex/desktop
+      - run: npm run build -w @reflex/desktop
+      - name: Build and publish installers
+        working-directory: apps/desktop
+        run: npx electron-builder ${{ matrix.target }} --config electron-builder.yml --publish always
+        env:
+          # Optional code signing / notarization (add these repository secrets to enable).
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      - name: Smoke-test the packaged app starts (Linux, headless)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb
+          chmod +x apps/desktop/release/*.AppImage
+          (xvfb-run -a apps/desktop/release/*.AppImage --no-sandbox --appimage-extract-and-run > smoke.log 2>&1 &) ; sleep 25
+          grep -v "^$" smoke.log | tail -20 || true
+          pgrep -f "reflex" >/dev/null && echo "Reflex is running" || (echo "Reflex did not stay running" && exit 1)
+
+  extension:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @reflex/browser-extension
+      - run: cd apps/browser-extension/dist && zip -r ../Reflex-browser-extension-${GITHUB_REF_NAME}.zip .
+      - name: Attach the browser extension to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release upload "$GITHUB_REF_NAME" apps/browser-extension/Reflex-browser-extension-*.zip --clobber --repo "$GITHUB_REPOSITORY"
