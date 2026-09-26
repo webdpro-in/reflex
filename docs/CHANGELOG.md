@@ -16,12 +16,14 @@ Reflex now works on your real computer out of the box — no sample app required
 - Clear, actionable errors: missing Accessibility permission, missing models, disconnected browser.
 
 ### App
-- New command bar at the bottom-center of the display you're on: + menu, Ask anything, Think, dictation, voice mode (compact pill + full-screen voice aura), ⚡ Fast / 📖 Teach, recent conversation.
-- HUD moved above the bar, restyled; Cancel/Confirm confirmations; file reports with reasons.
+- New command bar at the bottom-center of the display you're on: + menu, Ask anything, Think, dictation, voice mode (the same bar becomes a small pill + full-screen voice aura), ⚡ Fast / 📖 Teach.
+- Replies in a resizable panel at the top right (drag its corner); expand it to see past chats and the whole conversation; New chat starts fresh. Cancel/Confirm confirmations; file reports with reasons.
+- Faster: models stay loaded, the action guide is cached in the model's context between steps, shorter prompts, and no fixed waits on the hot path.
 - Settings: live status (local model, browser agent, accessibility, voice), task-bar defaults, confirmation policy, search engine; Diagnostics with **Run Local AI Test** (real inference through the production pipeline).
 - Voice, unlimited skills and long tasks are now free; Pro is the optional cloud tier.
 - Offline after install: Qwen3-0.6B and Whisper base.en ship inside the installers; Qwen3-4B downloads once or can be imported.
 - Security: Electron fuses disable run-as-Node, NODE_OPTIONS and inspector flags (Reflex holds Accessibility/Microphone permissions); ad-hoc signed macOS builds verify cleanly.
+- Prompt-injection defense in depth: instructions aimed at AI assistants are removed from page text and reported; “summarize/read this page” never acts; questions never turn into clicks without asking; buttons next to a password field and account-verification buttons always need confirmation.
 - The Practice Desk is now an optional sandbox; nothing in the agent depends on it.
 
 ### Distribution

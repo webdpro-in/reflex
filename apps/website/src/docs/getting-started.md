@@ -21,6 +21,8 @@ Press **⌥ Space** (macOS) or **Ctrl + Alt + Space** (Windows, Linux). The Refl
 - **Blue button** — voice mode: talk hands-free; the bar shrinks into a small listening pill
 - **⚡ Fast / 📖 Teach** — Fast does the task for you; Teach points at each step and explains it
 
+Reflex's replies, questions and confirmations appear in a small panel at the **top right** of your screen. Drag its bottom-left corner to resize it. Click the chat icon to see **past chats** and the whole conversation, or **+** to start a **new chat** (Reflex forgets the earlier context). The **+** menu in the bar has the same options (⌘J shows chats, ⌘N starts a new chat).
+
 ## 4. Try these
 
 | Say or type | What happens |
