@@ -36,8 +36,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      GH_OWNER: ${{ github.repository_owner }}
-      GH_REPO: ${{ github.event.repository.name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -74,7 +72,9 @@ jobs:
           pgrep -f "reflex" >/dev/null && echo "Reflex is running" || (echo "Reflex did not stay running" && exit 1)
 
   extension:
-    needs: test
+    # After the installers job has created the release for this tag.
+    needs: installers
+    if: always() && needs.installers.result != 'cancelled'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -46,11 +46,11 @@ electronFuses:
   onlyLoadAppFromAsar: true
   enableEmbeddedAsarIntegrityValidation: true
 
-# Releases and auto-updates come from GitHub Releases (set GH_OWNER / GH_REPO, or the CI's repository).
+# Releases and auto-updates come from GitHub Releases (the website reads the same release).
 publish:
   - provider: github
-    owner: ${env.GH_OWNER}
-    repo: ${env.GH_REPO}
+    owner: DurgaPrashad
+    repo: Reflex
     releaseType: release
 
 mac:
