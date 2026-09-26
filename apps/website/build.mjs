@@ -2,6 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import { renderMarkdown } from "./markdown.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +40,13 @@ try {
 }
 cpSync(join(src, "preview.js"), join(out, "preview.js"));
 
+// Cache busting: CSS/JS are cached by browsers and the CDN, so every page links them with a content
+// fingerprint (styles.css?v=1a2b3c…). A new deploy can never pair new HTML with an old stylesheet.
+const fingerprint = (f) => createHash("sha256").update(readFileSync(join(out, f))).digest("hex").slice(0, 10);
+const VERSIONED = Object.fromEntries(["styles.css", "app.js", "preview.js"].map((f) => [f, `/${f}?v=${fingerprint(f)}`]));
+const stamp = (html) => html.replace(/(href|src)="\/(styles\.css|app\.js|preview\.js)"/g, (_m, attr, f) => `${attr}="${VERSIONED[f]}"`);
+writeFileSync(join(out, "index.html"), stamp(readFileSync(join(out, "index.html"), "utf8")));
+
 const DOCS = [
   ["getting-started", "Getting Started"],
   ["installation", "Installation"],
@@ -52,7 +60,7 @@ for (const [slug, title] of DOCS) {
   const md = readFileSync(join(src, "docs", `${slug}.md`), "utf8");
   const nav = DOCS.map(([s, t]) => `<a href="/docs/${s}"${s === slug ? ' class="active" aria-current="page"' : ""}>${t}</a>`).join("");
   const html = template.replaceAll("{{title}}", title).replace("{{nav}}", nav).replace("{{body}}", renderMarkdown(md));
-  writeFileSync(join(out, "docs", `${slug}.html`), html);
+  writeFileSync(join(out, "docs", `${slug}.html`), stamp(html));
 }
 const sitemap = ["", ...DOCS.map(([s]) => `docs/${s}`)].map((p) => `<url><loc>https://reflex.waspid.com/${p}</loc></url>`).join("");
 writeFileSync(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${sitemap}</urlset>`);
