@@ -111,7 +111,8 @@ export class PermissionKernel {
     if (action.name === "key_command" && !(KEY_COMMANDS as readonly string[]).includes(action.args.command ?? "")) {
       return block("policy.invalid_key_command", `Keyboard command “${action.args.command}” is not in the allowed set.`, false);
     }
-    if (action.name === "key_command" && !target) {
+    // "new_document" goes to the current app's own File menu; every other key needs a validated element.
+    if (action.name === "key_command" && !target && action.args.command !== "new_document") {
       return block("policy.untargeted_keys", "Keyboard commands must go to a specific validated element, never globally.", false);
     }
     if (action.name === "set_text") {

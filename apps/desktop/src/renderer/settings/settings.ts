@@ -282,16 +282,20 @@ async function viewVoice(): Promise<Node[]> {
   };
   fill();
   voiceSelect.addEventListener("change", () => void save({ voice: { voiceId: voiceSelect.value || null } }));
-  const preview = () => void bridge.invoke("voice:preview", { voiceId: S.voice.voiceId, rate: S.voice.rate, volume: S.voice.volume, text: "I'll take care of that. The form is ready — do you want me to submit it?" });
+  const preview = () => void bridge.invoke("voice:preview", { voiceId: S.voice.voiceId, rate: S.voice.rate, volume: S.voice.volume, text: "The form is ready. Do you want me to submit it?" });
   return [
-    ...header("Voice", "Talk to Reflex like a person. It speaks at meaningful moments — asking before a sensitive step, finishing, running into a problem — never a play-by-play, and never reads passwords or secrets aloud. Speech recognition and voices run on your device."),
+    ...header("Voice", "Talk to Reflex like a person. It speaks only when it needs you or has an answer you asked for — never a play-by-play — and never reads passwords or secrets aloud. Changes apply immediately; you can also just say “speak faster”, “louder” or “mute your voice”. Speech recognition and voices run on your device."),
     section(
       "Spoken updates",
-      row("Speak while working", "One short sentence per state change.", toggle(S.voice.enabled, (v) => void save({ voice: { enabled: v } }), locked)),
+      row("Reflex's voice", "Questions, confirmations, problems and the answers you ask for. Off: everything is shown in the reply panel only.", toggle(S.voice.enabled, (v) => void save({ voice: { enabled: v } }), locked)),
       row("Voice", h("span", null, "Used consistently for updates, confirmations, errors and results. ", h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); showAll = !showAll; fill(); } }, "Show all voices")), voiceSelect, h("button", { onclick: preview, disabled: locked }, "Preview")),
       row("Speed", null, range(S.voice.rate, 0.5, 2, 0.05, (v) => `${v.toFixed(2)}×`, (v) => void save({ voice: { rate: v } }), locked)),
       row("Volume", null, range(S.voice.volume, 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`, (v) => void save({ voice: { volume: v } }), locked)),
-      row("Verbosity", "Minimal: only questions, confirmations, results and problems.", seg(S.voice.verbosity, [["minimal", "Minimal"], ["normal", "Normal"]], (v) => void save({ voice: { verbosity: v } }))),
+      row(
+        "When Reflex speaks",
+        "Reflex never narrates what it's doing. Normal: questions, confirmations, problems and answers you asked for. Minimal: only questions, confirmations and problems.",
+        seg(S.voice.verbosity, [["minimal", "Minimal"], ["normal", "Normal"]], (v) => void save({ voice: { verbosity: v } })),
+      ),
     ),
     section(
       "Voice input",
@@ -745,7 +749,14 @@ async function boot(): Promise<void> {
     P = p;
     renderTabs();
   });
-  bridge.on<ReflexSettings>("settings:changed", (s) => (S = s));
+  bridge.on<ReflexSettings>("settings:changed", (s) => {
+    const voiceChanged = JSON.stringify(s.voice) !== JSON.stringify(S.voice);
+    S = s;
+    // Asking Reflex ("speak faster", "mute your voice") updates the open Voice page right away —
+    // unless you're adjusting a control on it yourself.
+    const editing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLSelectElement;
+    if (voiceChanged && tab === "voice" && !editing) void show("voice");
+  });
   bridge.on("models:status", () => {
     if (tab === "models") void show("models");
   });

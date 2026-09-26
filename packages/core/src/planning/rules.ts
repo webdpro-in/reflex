@@ -347,14 +347,26 @@ const OPEN_VERB_RE = /^(?:please\s+|reflex,?\s+|can you\s+|could you\s+)?(open|l
  * Peel a leading "open X" off a compound request: "Open Chrome and search for Apple" →
  * { open Chrome, rest "search for Apple" }. The rest is planned against the new app's screen.
  */
-export function peelLeadingOpen(text: string, ctx: { inBrowser: boolean }): { target: OpenTarget; action: Action; rest: string } | null {
+export function peelLeadingOpen(text: string, ctx: { inBrowser: boolean }, alone = false): { target: OpenTarget; action: Action; rest: string } | null {
   const t = text.trim();
   const m = t.match(OPEN_VERB_RE);
   if (!m) return null;
-  const body = t.slice(m[0].length);
+  let body = t.slice(m[0].length);
   // Split at the first clause boundary: ", and", " and then", " then", " and", ",".
   const sep = body.match(/^(.+?)(?:\s*,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+then\s+|\s+then\s+|\s+and\s+)(.+)$/i);
-  if (!sep) return null;
+  if (!sep) {
+    // A plain "open Notes" / "go to github.com" (only with verbs that clearly mean an app or a site).
+    if (!alone || /^(start|run)$/i.test(m[1])) return null;
+    body = body.replace(/[.!?]+$/, "");
+    const inBrowserAlone = body.match(/^(\S+)\s+in\s+(?:the\s+)?(.+)$/i);
+    if (inBrowserAlone && looksLikeUrl(inBrowserAlone[1]) && BROWSER_NAME_RE.test(inBrowserAlone[2])) {
+      const url = toUrl(unquote(inBrowserAlone[1]));
+      const target: OpenTarget = { url, label: url.replace(/^https?:\/\//i, "") };
+      return { target, action: openAction(target, inBrowserAlone[2].trim()), rest: "" };
+    }
+    const target = resolveOpenTarget(body, { inBrowser: ctx.inBrowser, verb: m[1] });
+    return target ? { target, action: openAction(target), rest: "" } : null;
+  }
   // "open https://… in Chrome": a URL in a specific browser.
   const inBrowser = sep[1].match(/^(\S+)\s+in\s+(?:the\s+)?(.+)$/i);
   if (inBrowser && looksLikeUrl(inBrowser[1]) && BROWSER_NAME_RE.test(inBrowser[2])) {
@@ -481,29 +493,73 @@ export function numberPattern(v: number): string {
 
 // ── Writing text ("write: Reflex can control my computer") ──
 
-/** "write: X", "type X" (no target field) → the text to type into the focused document. */
+/**
+ * "write: X", "type X", "type \"X\"" (no target field) → the text to type into the focused document.
+ * "type" is always dictation. "write" is dictation unless it asks Reflex to compose something
+ * ("write an email to Sam", "write me a poem") — that's a task for the planner.
+ */
 export function parseWrite(text: string): string | null {
-  const m = text.trim().match(/^(?:please\s+)?(write|type|type out|enter|jot down)\s*(:|-)?\s*(.+)$/is);
+  const m = text.trim().match(/^(?:please\s+)?(write|type|type out|type in|enter|jot down)\s*(:|-)?\s*(.+)$/is);
   if (!m) return null;
+  const verb = m[1].toLowerCase();
   const body = m[3].trim();
   const quoted = body.match(/^["“'‘](.*)["”'’][.!]?$/s);
-  // Dictation needs to be explicit: "write: …", "type: …" or quoted text. "Write an email to Sam saying …"
-  // is a task for the planner, and "type hello into the Name field" is a targeted command.
-  if (!m[2] && !quoted) return null;
-  if (!m[2] && /\s(?:in|into|in to|on)\s+(?:the\s+|my\s+)?\S+/i.test(body.slice(quoted ? quoted[0].length - 1 : 0))) return null;
-  return (quoted ? quoted[1] : body).trim() || null;
+  if (m[2] || quoted) return (quoted ? quoted[1] : body).trim() || null;
+  // "type hello into the Name field" / "type hi in Notes" name a target: other rules or the planner handle those.
+  if (/\s(?:into|in to)\s+\S/i.test(body)) return null;
+  const tail = body.match(/\s(?:in|on)\s+(?:the\s+|my\s+|a\s+)?(\S+(?:\s+\S+){0,2})[.!?]?$/i);
+  if (tail && (/^[A-Z]/.test(tail[1]) || /\b(field|box|bar|input|textbox|area|app|window|tab|document|editor|notepad)\b/i.test(tail[1]))) return null;
+  // "type the password" asks for a secret — never dictation.
+  if (/^(?:the |my |your |a |an )?(?:password|passcode|pin|otp|code|secret|api key|token)\b/i.test(body)) return null;
+  if (verb === "enter") return null;
+  if (verb === "write" && /^(?:a|an|the|some|me|us|him|her|them|my|our|your|about|to|down|up|back|out|it|this|that|something|anything)\b/i.test(body)) return null;
+  // A spoken "Type hi." ends with the transcriber's period: drop it for single words.
+  return (/\s/.test(body) ? body : body.replace(/[.!?]+$/, "")).trim() || null;
 }
 
 // ── Web search and navigation ──
 
-/** "search for Apple", "google apple", "look up the weather" → the query. */
-export function parseSearch(text: string): { query: string; web: boolean } | null {
-  const m = text
-    .trim()
-    .replace(/[.!]+$/, "")
-    .match(/^(?:please\s+)?(?:search(?: the web| online| google)?(?: for)?|google|look up|find information (?:on|about))\s+(.+?)(\s+(?:on|in|using)\s+(?:the web|google|the internet|online))?$/i);
+/** Sites with their own search page: "search YouTube for cats", "look up Ada Lovelace on Wikipedia". */
+const SITE_SEARCH: Record<string, string> = {
+  youtube: "https://www.youtube.com/results?search_query=",
+  amazon: "https://www.amazon.com/s?k=",
+  github: "https://github.com/search?q=",
+  wikipedia: "https://en.wikipedia.org/w/index.php?search=",
+  reddit: "https://www.reddit.com/search/?q=",
+  "google maps": "https://www.google.com/maps/search/",
+  maps: "https://www.google.com/maps/search/",
+  "google images": "https://www.google.com/search?tbm=isch&q=",
+  images: "https://www.google.com/search?tbm=isch&q=",
+  twitter: "https://x.com/search?q=",
+  x: "https://x.com/search?q=",
+  linkedin: "https://www.linkedin.com/search/results/all/?keywords=",
+  "stack overflow": "https://stackoverflow.com/search?q=",
+  stackoverflow: "https://stackoverflow.com/search?q=",
+  bing: "https://www.bing.com/search?q=",
+  duckduckgo: "https://duckduckgo.com/?q=",
+};
+const SITE_NAMES = Object.keys(SITE_SEARCH)
+  .sort((a, b) => b.length - a.length)
+  .map((k) => k.replace(/ /g, "\\s+"))
+  .join("|");
+
+export function siteSearchUrl(site: string, query: string): string | null {
+  const base = SITE_SEARCH[site.toLowerCase().replace(/\s+/g, " ")];
+  return base ? base + encodeURIComponent(query.trim()) : null;
+}
+
+/** "search for Apple", "google apple", "search YouTube for cats", "look up X on Wikipedia" → the query. */
+export function parseSearch(text: string): { query: string; web: boolean; site?: string } | null {
+  const t = text.trim().replace(/[.!]+$/, "");
+  // "search YouTube for cats" / "YouTube search cats"
+  let m = t.match(new RegExp(String.raw`^(?:please\s+)?(?:search|look up|find)\s+(?:on\s+)?(${SITE_NAMES})\s+(?:for\s+)?(.+)$`, "i")) ?? t.match(new RegExp(String.raw`^(${SITE_NAMES})\s+search(?:\s+for)?\s+(.+)$`, "i"));
+  if (m) return { query: unquote(m[2]), web: true, site: m[1].toLowerCase().replace(/\s+/g, " ") };
+  // "search for cats on YouTube"
+  m = t.match(new RegExp(String.raw`^(?:please\s+)?(?:search(?: for)?|look up|find)\s+(.+?)\s+(?:on|in|using)\s+(?:the\s+)?(${SITE_NAMES})$`, "i"));
+  if (m && !/^google$/i.test(m[2])) return { query: unquote(m[1]), web: true, site: m[2].toLowerCase().replace(/\s+/g, " ") };
+  m = t.match(/^(?:please\s+)?(?:search(?: the web| online| google| on google| the internet)?(?: for)?|google|look up|find information (?:on|about))\s+(.+?)(\s+(?:on|in|using)\s+(?:the web|google|the internet|online))?$/i);
   if (!m) return null;
-  return { query: unquote(m[1]), web: !!m[2] || /^google\b/i.test(text.trim()) || /search (the web|online|google)/i.test(text) };
+  return { query: unquote(m[1]), web: !!m[2] || /^google\b/i.test(t) || /search (the web|online|google|on google|the internet)/i.test(t) };
 }
 
 export function parseNavigate(text: string): NavCommand | null {
@@ -535,12 +591,35 @@ export function isAmendment(text: string): boolean {
   return parseConstraints(t).length > 0 && t.split(/\s+/).length <= 8;
 }
 
-/** "Summarize this page", "what does this email say", "read the article" → a read-only answer from the screen. */
+/**
+ * "Summarize this page", "what does this email say", "what is this", "what's on my screen",
+ * "can you understand what it is" → a read-only answer from the screen.
+ */
 export function parseReadRequest(text: string): boolean {
-  const t = text.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(please|reflex,?|can you|could you)\s+/, "");
-  const thing = String.raw`(this|the|that|it)(\s+(page|site|website|article|email|message|document|screen|window|tab|post))?`;
+  const t = text.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(please|reflex,?|can you|could you|do you)\s+/, "");
+  const noun = String.raw`(page|site|website|article|email|mail|message|document|doc|screen|window|tab|post|error|app|code|file|chart|table|thing|dialog|popup|pop-up|notification|text|paragraph|list|form|video|image|picture|photo)`;
+  const thing = String.raw`(this|the|that|it|my)(\s+${noun})?`;
+  const onScreen = String.raw`(\s+(on|in)\s+(my|the)\s+(screen|window|page))?`;
   return new RegExp(
-    String.raw`^(summari[sz]e(\s+${thing})?|give me (a )?(short |quick )?summary(\s+of\s+${thing})?|tl;?dr|what does ${thing} say|read ${thing}( to me| out loud)?|what is ${thing} about|explain ${thing})$`,
+    "^(" +
+      [
+        String.raw`summari[sz]e(\s+${thing})?`,
+        String.raw`give me (a )?(short |quick |brief )?summary(\s+of\s+${thing})?`,
+        String.raw`tl;?dr`,
+        String.raw`what does ${thing} say`,
+        String.raw`read ${thing}( to me| out loud| aloud| for me)?`,
+        String.raw`what('?s| is) ${thing} about`,
+        String.raw`explain ${thing}( to me)?`,
+        String.raw`what('?s| is) (this|that|it)(\s+${noun})?${onScreen}`,
+        String.raw`what am i (looking at|seeing)`,
+        String.raw`what('?s| is) (on|in) (my|the) (screen|window|page)`,
+        String.raw`what do you see${onScreen}`,
+        String.raw`describe (${thing}|what you see|what('?s| is) on (my|the) screen)`,
+        String.raw`understand (${thing}|what (this|that|it) is|what('?s| is) (on|in) (my|the) (screen|window|page))`,
+        String.raw`(look at|check) (this|my screen|the screen)( and tell me what (it|this) is)?`,
+        String.raw`tell me what (this|that|it) is`,
+      ].join("|") +
+      ")$",
   ).test(t);
 }
 
@@ -558,4 +637,149 @@ export function isInformationalGoal(text: string): boolean {
 export function isRepeatRequest(text: string): boolean {
   const t = text.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(please|reflex,?|ok|okay|now)\s+/, "");
   return /^(?:(?:do|run|repeat|redo)\s+(?:it|that|this|the same(?:\s+(?:thing|task|one))?|what you did)(?:\s+again)?|again|same again|one more time|once more|do (?:it|that) once more|repeat|the same(?: thing)? again|(?:do )?the same(?:\s+(?:thing|task))? (?:as|like) (?:before|last time|earlier|yesterday))$/.test(t);
+}
+
+// ───────────────────────────── Conversation (no screen needed) ─────────────────────────────
+
+/** Common misspellings of command words (typed quickly or mis-transcribed). Dictated text is never touched. */
+const TYPO_FIXES: Record<string, string> = {
+  serch: "search", seach: "search", saerch: "search", searh: "search", sreach: "search", serach: "search", searc: "search", seacrh: "search",
+  opne: "open", oepn: "open", opn: "open", opem: "open", lauch: "launch", luanch: "launch", lanch: "launch",
+  tpye: "type", typr: "type", tyep: "type", wirte: "write", wrtie: "write", wrie: "write",
+  clik: "click", clcik: "click", clck: "click", cilck: "click",
+  chorme: "chrome", crome: "chrome", chrom: "chrome", chroem: "chrome", goolge: "google", gogle: "google", googel: "google", gooogle: "google",
+  calulator: "calculator", calculater: "calculator", calcualtor: "calculator", calculatr: "calculator", calcultor: "calculator",
+  notpad: "notepad", youtbe: "youtube", yotube: "youtube", youtub: "youtube", yutube: "youtube", safar: "safari", firfox: "firefox",
+  termnal: "terminal", setings: "settings", settngs: "settings", scrol: "scroll", scrool: "scroll",
+  summerize: "summarize", sumarize: "summarize", summarise: "summarize", summerise: "summarize", wikipeda: "wikipedia", amazn: "amazon",
+};
+
+const LEAD_RE = /^(?:(?:hey|hi|hello|ok|okay|yo)[,!.]?\s+reflex\b[,!.:]?\s*|reflex[,!.:]\s*|hey[,!]?\s+(?=\w)|(?:so|now|and|ok|okay|alright|right|um+|uh+)[,]?\s+(?=\w))/i;
+const ASK_RE = /^(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+|pls\s+|kindly\s+|just\s+)?|please\s+|pls\s+|plz\s+|kindly\s+|i\s+(?:want|need|would like)\s+(?:you\s+)?to\s+|i'?d like (?:you )?to\s+|go ahead and\s+|just\s+|help me\s+(?=open|search|find|write|type))/i;
+const TAIL_RE = /(?:[\s,]+(?:please|pls|plz|for me|thanks|thank you))+(\s*[?.!]*)$/i;
+
+/**
+ * Clean up how people actually ask ("Hey Reflex, can you please open chrome and serch for X?")
+ * into the command the rules understand ("open chrome and search for X?"). The text after a colon
+ * or inside quotes is dictation and stays exactly as given.
+ */
+export function normalizeRequest(text: string): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  const cut = t.search(/[:"“‘]/);
+  let head = cut >= 0 ? t.slice(0, cut) : t;
+  const rest = cut >= 0 ? t.slice(cut) : "";
+  head = head.replace(/[A-Za-z]+/g, (w) => {
+    const fix = TYPO_FIXES[w.toLowerCase()];
+    if (!fix) return w;
+    return w[0] === w[0].toUpperCase() ? fix[0].toUpperCase() + fix.slice(1) : fix;
+  });
+  for (let i = 0; i < 5; i++) {
+    const before = head;
+    head = head.replace(LEAD_RE, "").replace(ASK_RE, "");
+    if (head === before) break;
+  }
+  if (!rest) head = head.replace(TAIL_RE, "$1");
+  const out = (head + rest).trim();
+  return out || t;
+}
+
+export interface DirectReply {
+  /** What Reflex answers ("" = nothing to say: acknowledgements and noise). */
+  reply: string;
+  /** Say it out loud (only answers to something the user asked). */
+  speak: boolean;
+}
+
+/** Sounds the speech recognizer produces from silence or background noise. Never a request. */
+const NOISE_RE = /^(?:you|uh+|um+|hmm+|mm+|ah+|oh+|huh|\.+|…|-+|thanks for watching!?|thank you for watching!?|please subscribe!?|subtitles by .*|\[[^\]]*\]|\([^)]*\)|♪+)$/i;
+
+/** Speech-recognizer output from silence or noise ("you", "Thanks for watching!") — never a request. */
+export function isNoiseTranscript(text: string): boolean {
+  return NOISE_RE.test(text.trim());
+}
+
+/**
+ * Greetings, thanks and questions about Reflex itself: answered instantly, without looking at
+ * the screen or starting any app. Returns null for anything that is a real task.
+ */
+export function parseSmallTalk(text: string, now: Date = new Date()): DirectReply | null {
+  const raw = text.trim();
+  if (NOISE_RE.test(raw)) return { reply: "", speak: false };
+  const t = raw.toLowerCase().replace(/[.!?,]+$/g, "").replace(/\s+/g, " ").trim();
+  if (!t) return { reply: "", speak: false };
+  const R = String.raw`(?:\s+reflex)?`;
+  if (new RegExp(String.raw`^(?:ok(?:ay)?|alright|all right|got it|cool|nice|great|perfect|awesome|good|fine|done|sure|right|yes|no|nope|yeah|yep|yup|nah|good job|well done|nice work|great job)(?:\s+(?:then|thanks|thank you))?${R}$`).test(t)) return { reply: "", speak: false };
+  if (new RegExp(String.raw`^(?:thanks|thank you|thank you so much|thanks a lot|thx|ty|cheers|thanks again)${R}$`).test(t)) return { reply: "You're welcome.", speak: false };
+  if (new RegExp(String.raw`^(?:(?:hi|hello|hey|hey there|hi there|hello there|hiya|yo)[,]?\s*)?(?:how are you(?: doing)?(?: today)?|how'?s it going|how are things|what'?s up|sup)${R}$`).test(t))
+    return { reply: "I'm doing well, thanks! What can I do for you?", speak: true };
+  if (new RegExp(String.raw`^(?:hi|hello|hey|hey there|hi there|hello there|hiya|yo|good (?:morning|afternoon|evening))${R}$`).test(t)) return { reply: "Hi! What can I do for you?", speak: true };
+  if (/^(?:who are you|what are you|what(?:'?s| is) your name|introduce yourself)$/.test(t))
+    return { reply: "I'm Reflex. I work on your computer for you — open apps, type, search the web, fill in forms and read your screen. Just tell me what to do.", speak: true };
+  if (/^(?:help|what can you do|what do you do|how do i use you|what can i ask(?: you)?|what are you able to do|what can you help (?:me )?with)$/.test(t))
+    return { reply: "Try: “open Notes and type hi”, “search YouTube for cats”, “calculate 234 times 87”, “summarize this page”, or “find unnecessary files in Downloads”.", speak: true };
+  if (/^(?:reflex|are you there|you there|can you hear me|are you listening|open reflex|show reflex|show yourself|wake up)$/.test(t)) return { reply: "I'm here. What can I do for you?", speak: true };
+  if (/^(?:what(?:'?s| is) the time(?: now)?|what time is it(?: now)?|tell me the time|time)$/.test(t))
+    return { reply: `It's ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.`, speak: true };
+  if (/^(?:what(?:'?s| is) (?:the |today'?s )?date(?: today)?|what day is (?:it|today)|what(?:'?s| is) today|today'?s date)$/.test(t))
+    return { reply: `It's ${now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}.`, speak: true };
+  return null;
+}
+
+/** Voice preferences the user can change by asking ("speak faster", "mute your voice", "open voice settings"). */
+export type VoiceCommand =
+  | { kind: "rate"; delta: number }
+  | { kind: "rate_reset" }
+  | { kind: "volume"; delta: number }
+  | { kind: "enabled"; on: boolean }
+  | { kind: "settings"; tab: "voice" | "general" };
+
+/**
+ * Level 0, user's own words only: adjusts Reflex's voice (speed, volume, on/off) or opens its settings.
+ * Nothing else — permissions and other settings change only in the Settings window, never by request.
+ */
+export function parseVoiceCommand(text: string): VoiceCommand | null {
+  const t = text.trim().toLowerCase().replace(/[.!?,]+$/g, "").replace(/\s+/g, " ");
+  const bit = String.raw`(?:a (?:bit|little) |much |a lot )?`;
+  if (new RegExp(String.raw`^(?:(?:speak|talk) ${bit}(?:faster|quicker|more quickly)|speed up(?: your voice| your speech)?|faster voice)$`).test(t)) return { kind: "rate", delta: 0.2 };
+  if (new RegExp(String.raw`^(?:(?:speak|talk) ${bit}(?:slower|more slowly)|slow down your (?:voice|speech)|slower voice)$`).test(t)) return { kind: "rate", delta: -0.2 };
+  if (/^(?:(?:speak|talk) (?:at )?(?:normal|regular|default) speed|normal (?:voice )?speed|reset (?:your )?voice(?: speed)?)$/.test(t)) return { kind: "rate_reset" };
+  if (new RegExp(String.raw`^(?:(?:speak|talk) ${bit}(?:louder|up)|louder|(?:turn )?(?:the )?volume up|turn (?:it|your voice) up)$`).test(t)) return { kind: "volume", delta: 0.15 };
+  if (new RegExp(String.raw`^(?:(?:speak|talk) ${bit}(?:quieter|softer|more quietly)|quieter|softer|(?:turn )?(?:the )?volume down|turn (?:it|your voice) down)$`).test(t)) return { kind: "volume", delta: -0.15 };
+  if (/^(?:mute(?: yourself| your voice| voice| reflex)?|be quiet|stop talking|don'?t (?:talk|speak)(?: to me)?|no voice|silent mode|turn off (?:your )?voice|turn (?:your )?voice off|voice off)$/.test(t)) return { kind: "enabled", on: false };
+  if (/^(?:unmute(?: yourself| your voice| voice)?|turn on (?:your )?voice|turn (?:your )?voice (?:back )?on|voice on|(?:you can )?(?:talk|speak) (?:again|to me)|start talking)$/.test(t)) return { kind: "enabled", on: true };
+  if (/^(?:(?:open|show|go to) )?(?:(?:reflex(?:'s)?|your) )?voice settings$|^(?:change|pick|choose|select|switch) (?:your|the|a different|reflex'?s?) voice$|^(?:change|adjust|edit) (?:your |the )?voice(?: speed| settings| options)?$/.test(t)) return { kind: "settings", tab: "voice" };
+  if (/^(?:(?:open|show|go to) )?(?:reflex(?:'s)?|your) (?:settings|preferences)$/.test(t)) return { kind: "settings", tab: "general" };
+  return null;
+}
+
+export type ScreenSpot = "top-left" | "top-right" | "bottom-left" | "bottom-right" | "center" | "top" | "bottom" | "left" | "right";
+
+/**
+ * "move the cursor to the top left corner" → Reflex moves its OWN cursor (it never moves the user's pointer).
+ * `mine` is true when the user said "my mouse/pointer".
+ */
+export function parseCursorMove(text: string): { spot: ScreenSpot; mine: boolean } | null {
+  const m = text
+    .trim()
+    .replace(/[.!?]+$/, "")
+    .match(
+      /^(?:move|put|take|send|bring|place)\s+(the\s+|your\s+|reflex'?s?\s+|my\s+|this\s+)?(?:ai\s+|reflex\s+|agent\s+)?(cursor|pointer|mouse)(?:\s+(?:to|into|in|at|towards?))?(?:\s+the)?(?:\s+(top[- ]?left|top[- ]?right|bottom[- ]?left|bottom[- ]?right|upper[- ]left|upper[- ]right|lower[- ]left|lower[- ]right|cent(?:er|re)|middle|top|bottom|left|right))?(?:\s+(corner|side|edge))?(?:\s+of\s+(?:the|my)\s+screen)?$/i,
+    );
+  if (!m) return null;
+  const where = (m[3] ?? "").toLowerCase().replace(/[- ]/g, "").replace("upper", "top").replace("lower", "bottom");
+  const map: Record<string, ScreenSpot> = { topleft: "top-left", topright: "top-right", bottomleft: "bottom-left", bottomright: "bottom-right", center: "center", centre: "center", middle: "center", top: "top", bottom: "bottom", left: "left", right: "right" };
+  const spot: ScreenSpot = map[where] ?? (m[4] && /corner/i.test(m[4]) ? "bottom-right" : "center");
+  return { spot, mine: /^my/i.test(m[1] ?? "") || /mouse/i.test(m[2]) };
+}
+
+/**
+ * Requests the Level 0 rules handle completely (after an optional "open X and …"): a learned skill
+ * would only be slower, so Skill Memory isn't consulted for these.
+ */
+export function handledByRules(text: string): boolean {
+  const first = text.split("\n")[0].trim();
+  const peel = peelLeadingOpen(first, { inBrowser: false }, true);
+  const rest = peel ? peel.rest : first;
+  if (!rest) return !!peel;
+  return !!(parseWrite(rest) || parseSearch(rest) || parseArithmetic(rest) || parseNavigate(rest) || parseReadRequest(rest) || parseExactCommand(rest));
 }

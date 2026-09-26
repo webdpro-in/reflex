@@ -21,7 +21,7 @@ Windows SmartScreen may warn about an unrecognized app while builds are unsigned
 
 ## Linux
 
-- **Reflex-…-linux-x86_64.AppImage** — runs on most distributions: `chmod +x Reflex-*.AppImage` then run it.
+- **Reflex-…-linux-x86_64.AppImage** — runs on most distributions: `chmod +x Reflex-*.AppImage` then run it. AppImages need FUSE 2: on Ubuntu 22.04+ install it with `sudo apt install libfuse2` (or run `./Reflex-*.AppImage --appimage-extract-and-run`).
 - **Reflex-…-linux-amd64.deb** — Ubuntu, Debian: `sudo apt install ./Reflex-*.deb`
 - **Reflex-…-linux-x86_64.rpm** — Fedora, RHEL: `sudo dnf install ./Reflex-*.rpm`
 

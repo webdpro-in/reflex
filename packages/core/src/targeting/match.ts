@@ -131,7 +131,10 @@ export function isConfident(t: ResolvedTarget | null): t is ResolvedTarget {
 
 /** Semantic descriptor for storing in a skill: identity first, geometry only as a hint. */
 export function describeElement(el: UIElement, obs?: ScreenObservation): TargetDescriptor {
-  const desc: TargetDescriptor = { role: el.role, label: el.label || el.placeholder || el.description || el.value || "" };
+  // A field's value is the user's content (it changes every time), never its identity.
+  const editable = el.role === "textbox" || el.role === "searchbox" || (el.role === "combobox" && el.states.editable);
+  const label = [el.label, el.placeholder, el.description, editable ? "" : el.value].find((x) => x && x.trim()) ?? "";
+  const desc: TargetDescriptor = { role: el.role, label: label.trim() };
   if (el.context) desc.context = el.context;
   if (el.path) desc.path = el.path;
   if (obs) {

@@ -1,6 +1,6 @@
 {
   "name": "@reflex/web-portal",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "reflex.waspid.com — marketing, account, downloads, licensing, docs, changelog and opt-in sync. Carries no agent logic and no task data.",

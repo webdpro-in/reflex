@@ -111,6 +111,31 @@ export function appMatchScore(skill: Skill, app: AppContext | undefined, query: 
   return 0;
 }
 
+/**
+ * A request worth remembering as a skill: at least two content words and not small talk. A stray
+ * transcription ("you", "Done.") that happened to run once must never become a skill.
+ */
+export function isMeaningfulIntent(text: string): boolean {
+  const t = normalize(text).replace(/[^a-z0-9 ]/g, " ").trim();
+  if (/^(you|ok|okay|done|yes|no|thanks|thank you|hi|hello|hey|what is this|what s this)$/.test(t)) return false;
+  return tokenize(text).length >= 2;
+}
+
+/**
+ * Older builds described text fields by their contents (e.g. the note's text or "\u00a0\u00a0"), which never
+ * matches again. Clear such labels so the step finds its field by role, place and focus.
+ */
+function repairTargets(skill: Skill): void {
+  const typed = new Set(skill.steps.map((s) => (s.action.args.text ?? "").trim()).filter(Boolean));
+  for (const step of skill.steps) {
+    const t = step.action.target;
+    if (!t || (t.role !== "textbox" && t.role !== "searchbox")) continue;
+    const label = (t.label ?? "").replace(/\u00a0/g, " ").trim();
+    // A blank label, or one that is just the text Reflex typed there, was the field's content — not its name.
+    if (!label || typed.has(label)) t.label = "";
+  }
+}
+
 /** Learned Skill Memory (§21): persistent, local, secret-free reusable procedures. */
 export class SkillMemory {
   private file: SkillFile;
@@ -122,6 +147,7 @@ export class SkillMemory {
   ) {
     const loaded = persistence.load();
     this.file = loaded && loaded.version === 1 ? loaded : { version: 1, skills: [], failureKnowledge: [] };
+    for (const skill of this.file.skills) repairTargets(skill);
   }
 
   private persist(): void {
@@ -151,7 +177,7 @@ export class SkillMemory {
   match(query: string, app?: AppContext): SkillMatch[] {
     const out: SkillMatch[] = [];
     for (const skill of this.file.skills) {
-      if (!skill.enabled) continue;
+      if (!skill.enabled || !isMeaningfulIntent(skill.intent.label)) continue;
       const appMatch = appMatchScore(skill, app, query);
       if (appMatch === 0) continue;
       let intentScore = 0;

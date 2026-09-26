@@ -102,10 +102,24 @@ export class JsonRpcProcess {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`${this.name}.${cmd} timed out after ${timeoutMs} ms`));
+        // A helper that stops answering (e.g. stuck on an unresponsive app) would hold every later
+        // request hostage: restart it; the next request starts a fresh one.
+        this.restartStuck();
       }, timeoutMs);
       this.pending.set(id, { resolve: resolve as (v: Record<string, unknown>) => void, reject, timer });
       this.child!.stdin.write(JSON.stringify({ id, cmd, ...params }) + "\n");
     });
+  }
+
+  private restartStuck(): void {
+    const child = this.child;
+    if (!child || this.disposed) return;
+    this.lastError = `${this.name} helper stopped responding and was restarted`;
+    try {
+      child.kill();
+    } catch {
+      // already gone
+    }
   }
 
   dispose(): void {

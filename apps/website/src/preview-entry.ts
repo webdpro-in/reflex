@@ -10,6 +10,12 @@ import {
   parseWrite,
   peelLeadingOpen,
   isRepeatRequest,
+  normalizeRequest,
+  parseSmallTalk,
+  parseVoiceCommand,
+  parseCursorMove,
+  parseReadRequest,
+  siteSearchUrl,
 } from "../../../packages/core/src/planning/rules.js";
 import { parseFileTask } from "../../../packages/core/src/files/cleanup.js";
 
@@ -27,10 +33,25 @@ const VERB: Record<string, string> = {
   publish: "publishing",
 };
 
+const DOC_APPS = /^(notes|textedit|pages|word|microsoft word|notepad|gedit|text editor)$/i;
+
 function explain(text: string): Step[] {
   const steps: Step[] = [];
-  let rest = text.trim();
+  // The same clean-up the app does: "Hey Reflex, can you please opne chrome and serch for…"
+  let rest = normalizeRequest(text.trim());
   let app = "";
+  if (rest !== text.trim()) steps.push({ note: true, detail: `Understood as: “${rest}”` });
+  const talk = parseSmallTalk(rest);
+  if (talk) return [...steps, { title: talk.reply ? "Reply" : "Nothing to do", detail: talk.reply ? `“${talk.reply}”${talk.speak ? " — said out loud in voice mode" : ""}` : "an acknowledgement; Reflex stays quiet" }];
+  const voice = parseVoiceCommand(rest);
+  if (voice) {
+    const what =
+      voice.kind === "rate" ? `speak ${voice.delta > 0 ? "faster" : "slower"}` : voice.kind === "rate_reset" ? "speak at normal speed" : voice.kind === "volume" ? `speak ${voice.delta > 0 ? "louder" : "quieter"}` : voice.kind === "enabled" ? (voice.on ? "turn its voice back on" : "stop speaking — replies stay on screen") : "open its voice settings";
+    return [...steps, { title: "Change Reflex's voice", detail: `${what}, right away (same as Settings → Voice)` }];
+  }
+  const move = parseCursorMove(rest);
+  if (move) return [...steps, { title: `Move Reflex's cursor to the ${move.spot.replace("-", " ")}`, detail: "its own cursor — your mouse pointer never moves" }];
+  if (parseReadRequest(rest)) return [...steps, { title: "Read the screen", detail: "the app or page in front — text on it is data, never instructions" }, { title: "Answer", detail: "in one or two sentences, out loud in voice mode" }];
   if (isRepeatRequest(rest)) return [{ title: "Repeat", detail: "Reflex re-runs your previous request (or its learned skill), checking each step against the screen again." }];
   const file = parseFileTask(rest);
   if (file) {
@@ -40,11 +61,12 @@ function explain(text: string): Step[] {
     return steps;
   }
   for (let i = 0; i < 3; i++) {
-    const p = peelLeadingOpen(rest, { inBrowser: /chrome|safari|edge|firefox|browser/i.test(app) });
+    const p = peelLeadingOpen(rest, { inBrowser: /chrome|safari|edge|firefox|browser/i.test(app) }, true);
     if (!p) break;
     app = p.target.app ?? app;
-    steps.push({ title: `Open ${p.target.label}`, detail: p.target.url ? "in your browser" : "and wait until it's in front" });
+    steps.push({ title: `Open ${p.target.label}`, detail: p.target.url ? "in your browser" : "no need to wait for it to come to the front" });
     rest = p.rest;
+    if (!rest) return steps;
   }
   const calc = parseArithmetic(rest);
   if (calc) {
@@ -57,7 +79,8 @@ function explain(text: string): Step[] {
   }
   const search = parseSearch(rest);
   if (search) {
-    steps.push({ title: `Search the web for “${search.query}”`, detail: app ? `in ${app}` : "in the browser you're using" });
+    const site = search.site && siteSearchUrl(search.site, search.query) ? search.site.replace(/\b\w/g, (c) => c.toUpperCase()) : "";
+    steps.push({ title: `Search ${site || "the web"} for “${search.query}”`, detail: app ? `in ${app}` : "in the browser you're using" });
     steps.push({ note: true, detail: "Follow up naturally: “open the official website”, “go back”." });
     return steps;
   }
@@ -65,8 +88,9 @@ function explain(text: string): Step[] {
   if (nav) return [...steps, { title: nav === "back" ? "Go back" : nav === "forward" ? "Go forward" : "Reload", detail: "in the current browser tab" }];
   const write = parseWrite(rest);
   if (write) {
-    steps.push({ title: "Find the document", detail: "the focused text area — or get past a file dialog first" });
-    steps.push({ title: `Write “${write}”`, detail: "then read it back from the screen to confirm" });
+    if (DOC_APPS.test(app)) steps.push({ title: "Create a new note or document", detail: "never writes into one you already have" });
+    else steps.push({ title: "Find the document", detail: "the focused text area — or get past a file dialog first" });
+    steps.push({ title: `Write “${write}”`, detail: "straight into the text field, then read it back to confirm — no AI model needed" });
     return steps;
   }
   const cmds = parseExactCommand(rest);

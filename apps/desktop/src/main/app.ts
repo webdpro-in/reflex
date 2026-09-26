@@ -17,6 +17,9 @@ import {
   isAmendment,
   labelSimilarity,
   parseConfirmation,
+  isEchoOf,
+  isNoiseTranscript,
+  type VoiceCommand,
   parseControl,
   percentiles,
   redactSecrets,
@@ -52,6 +55,7 @@ import { idleSnapshot, runCoreBenchmarks, type BenchResult } from "./bench.js";
 import { startAutoUpdates } from "./updater.js";
 import { DesktopFiles } from "./files.js";
 import { ChatStore } from "./chats.js";
+import { rememberAccessibilityTrusted, repairAccessibilityAfterUpdate } from "./platform/permission-repair.js";
 import { collectDiagnostics, runLocalAiTest } from "./diagnostics.js";
 
 type Handler = (payload: any, e: IpcMainInvokeEvent) => unknown;
@@ -163,6 +167,8 @@ export class ReflexApp {
       voice: {
         say: (text) => {
           this.lastSpoken = text;
+          // Remembered briefly so the microphone never takes Reflex's own voice for a request.
+          this.spoken.push({ text, until: Date.now() + Math.min(15_000, text.length * 80) + 3_000 });
           this.tts.speak(text, this.speakOpts());
         },
         cancel: () => this.tts.cancel(),
@@ -184,6 +190,7 @@ export class ReflexApp {
         this.audit.record("permission.granted", { app: key, by: "user" });
       },
       onMetrics: (taskId, m) => appendJsonl(this.p.metrics, { taskId, ...m, at: new Date().toISOString() }),
+      voiceControl: (cmd) => this.voiceControl(cmd),
     });
     this.orchestrator.events.on("snapshot", (s) => this.onSnapshot(s));
     this.orchestrator.events.on("result", (r) => this.onResult(r));
@@ -243,6 +250,16 @@ export class ReflexApp {
     setInterval(() => void this.license.refresh(), 24 * 3600_000).unref();
     void this.stt.setMode(this.idleListenMode());
     startAutoUpdates((msg) => this.notifyEvent("completed", "Update ready", msg));
+    // After an update of an unsigned build, re-ask for Accessibility with one switch to turn on.
+    if (PLATFORM === "macos" && app.isPackaged && !DEMO_MODE) {
+      this.ax.onTrusted = () => rememberAccessibilityTrusted(app.getPath("userData"));
+      void repairAccessibilityAfterUpdate({
+        userData: app.getPath("userData"),
+        bundleId: "com.waspid.reflex",
+        trusted: () => this.ax.trusted(false),
+        prompt: () => this.ax.trusted(true),
+      }).then((r) => r === "reprompted" && this.audit.record("permissions.reprompted", { kind: "accessibility" }));
+    }
 
     // Keep the local models loaded so the first request is answered at once (both when RAM allows).
     setTimeout(() => this.models.warm(totalmem() >= 12 * 1024 ** 3 ? "all" : "fast"), 1500);
@@ -424,17 +441,58 @@ export class ReflexApp {
   /** After Reflex answers out loud, listen for the next request (never while it's still speaking). */
   private relistenAfterSpeech(): void {
     clearTimeout(this.speakWatch);
+    let spoke = false;
     const tick = () => {
       if (this.voiceSession?.kind !== "conversation") return;
       if (this.tts.speaking) {
+        spoke = true;
         this.voicePhase("speaking");
-        this.speakWatch = setTimeout(tick, 200);
+        this.speakWatch = setTimeout(tick, 150);
+        return;
+      }
+      // Let the room go quiet after Reflex's own voice before listening again.
+      if (spoke) {
+        spoke = false;
+        this.speakWatch = setTimeout(tick, 450);
         return;
       }
       this.voicePhase("listening");
       void this.stt.setMode("command");
     };
-    this.speakWatch = setTimeout(tick, 350);
+    this.speakWatch = setTimeout(tick, 200);
+  }
+
+  /**
+   * "Speak faster", "louder", "mute your voice", "open voice settings": the user's own request (Level 0).
+   * Changes only voice preferences — the same ones as Settings → Voice — and takes effect immediately.
+   */
+  private voiceControl(cmd: VoiceCommand): { reply: string; speak: boolean } {
+    const v = this.settings.get().voice;
+    const clamp = (x: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, x)) * 100) / 100;
+    switch (cmd.kind) {
+      case "settings":
+        this.openSettings(cmd.tab);
+        return { reply: cmd.tab === "voice" ? "Here are my voice settings — pick a voice, speed and volume." : "Here are my settings.", speak: false };
+      case "rate": {
+        const rate = clamp(v.rate + cmd.delta, 0.5, 2);
+        this.settings.update({ voice: { rate } });
+        if (rate === v.rate) return { reply: `That's already my ${cmd.delta > 0 ? "fastest" : "slowest"} speed.`, speak: true };
+        return { reply: `Okay — speaking ${cmd.delta > 0 ? "faster" : "slower"} (${rate.toFixed(2)}×).`, speak: true };
+      }
+      case "rate_reset":
+        this.settings.update({ voice: { rate: 1 } });
+        return { reply: "Okay — back to normal speed.", speak: true };
+      case "volume": {
+        const volume = clamp(v.volume + cmd.delta, 0.1, 1);
+        this.settings.update({ voice: { volume } });
+        return { reply: `Volume ${Math.round(volume * 100)}%.`, speak: true };
+      }
+      case "enabled":
+        this.settings.update({ voice: { enabled: cmd.on } });
+        return cmd.on
+          ? { reply: "My voice is back on.", speak: true }
+          : { reply: "Voice off — I'll show everything here instead. Say or type “turn your voice back on” to hear me again.", speak: false };
+    }
   }
 
   /** Level 0 control: deterministic, preempts everything. */
@@ -492,6 +550,14 @@ export class ReflexApp {
   // ───────────────────────────── Voice ─────────────────────────────
 
   private lastSpoken = "";
+  private spoken: { text: string; until: number }[] = [];
+
+  /** Reflex's own speech coming back through the microphone (speakers → mic). */
+  private isEcho(text: string): boolean {
+    const now = Date.now();
+    this.spoken = this.spoken.filter((s) => s.until > now);
+    return this.spoken.some((s) => isEchoOf(text, s.text));
+  }
 
   private onVoice(e: VoiceEvent): void {
     if (e.type === "level") {
@@ -511,12 +577,17 @@ export class ReflexApp {
     if (e.type !== "final" || !e.text) return;
     const text = e.text.trim();
     this.audit.record("voice.heard", { mode: e.mode, chars: text.length });
+    // Its own voice, or what the recognizer makes of silence ("you", "Thanks for watching!"), is never a request.
+    if (this.isEcho(text) || isNoiseTranscript(text)) {
+      this.audit.record("voice.ignored", { mode: e.mode, why: isNoiseTranscript(text) ? "noise" : "echo" });
+      if (e.mode === "command" && this.voiceSession?.kind === "conversation") this.relistenAfterSpeech();
+      return;
+    }
     if (e.mode === "command") {
       this.taskbar.send("voice:transcript", { text, final: true });
       const session = this.voiceSession;
       if (session?.kind === "conversation") {
-        if (/^(?:stop listening|goodbye|bye|exit voice mode|that'?s all|thanks,? that'?s all|end conversation)[.!]?$/i.test(text)) {
-          this.tts.speak("Okay.", this.speakOpts());
+        if (/^(?:stop listening|goodbye|bye|bye bye|exit voice mode|that'?s all|thanks,? that'?s all|end conversation)[.!]?$/i.test(text)) {
           this.endConversation();
           return;
         }
@@ -634,9 +705,11 @@ export class ReflexApp {
 
   private async permissionsStatus(): Promise<Record<string, unknown>> {
     const ax = await this.ax.available();
+    const trusted = PLATFORM === "macos" ? await this.ax.trusted(false) : ax.ok;
+    if (trusted && PLATFORM === "macos" && app.isPackaged) rememberAccessibilityTrusted(app.getPath("userData"));
     return {
       platform: PLATFORM,
-      accessibility: PLATFORM === "macos" ? await this.ax.trusted(false) : ax.ok,
+      accessibility: trusted,
       accessibilityDetail: ax.ok ? "" : ax.detail,
       screen: PLATFORM === "macos" ? systemPreferences.getMediaAccessStatus("screen") : "granted",
       microphone: PLATFORM === "macos" ? systemPreferences.getMediaAccessStatus("microphone") : "granted",

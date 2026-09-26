@@ -73,9 +73,9 @@ const KEY_ALIASES: Record<string, KeyCommand> = {
 };
 
 // Fewer, better-ranked elements keep local prompts short (prompt size dominates local latency).
-const MAX_ELEMENTS: Record<LocalTier, number> = { fast: 40, reason: 70, cloud: 250 };
+const MAX_ELEMENTS: Record<LocalTier, number> = { fast: 40, reason: 55, cloud: 250 };
 /** Hidden reasoning tokens for Think mode (reasoning model only). */
-const THINK_BUDGET = 384;
+const THINK_BUDGET = 256;
 const CLOUD_ESTIMATE = { plan_step: 0.04, extract_workflow: 0.06, disambiguate: 0.015, params: 0.01, intent: 0.01, skill_match: 0.01 };
 
 async function callJson<T>(

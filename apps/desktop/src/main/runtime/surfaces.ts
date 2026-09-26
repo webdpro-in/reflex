@@ -14,7 +14,7 @@ import {
   type UIElement,
   type UserActivity,
 } from "@reflex/core";
-import type { AccessibilityAdapter, FrontApp } from "../platform/accessibility.js";
+import type { AccessibilityAdapter, FrontApp, RawSnapshot } from "../platform/accessibility.js";
 import type { PracticeDesk } from "../dom/practice.js";
 import { PRACTICE_APP } from "../dom/practice.js";
 import type { ExtensionBridge } from "../dom/extension-bridge.js";
@@ -168,7 +168,15 @@ export class DesktopPerception implements Perception {
             : "Enable the accessibility service for your desktop (AT-SPI), then try again.",
       });
     }
-    const raw = await this.ax.snapshot({ pid: ref.pid, hwnd: ref.hwnd });
+    let raw: RawSnapshot;
+    try {
+      raw = await this.ax.snapshot({ pid: ref.pid, hwnd: ref.hwnd });
+    } catch {
+      return this.emptyObservation(surface, {
+        reason: `${surface.app.name} isn't responding right now, so I can't see what's on its screen.`,
+        fix: "Wait a moment until it responds, then try again.",
+      });
+    }
     const sel = this.tracker.selectionFor(surface.surfaceId);
     // Layers 2–3: when the app exposes almost no structured UI (canvas apps, some games or
     // remote desktops), read the window with on-device OCR so Reflex can still see and point.
@@ -275,6 +283,7 @@ export class DesktopExecutor implements Executor {
       if (el?.ref.startsWith("ocr:")) return { ok: false, backend: "guide", detail: "no accessible control for this target", failure: "unsupported" };
       return this.ax.typeText(ref.pid, action.args.text ?? "", el?.ref);
     }
+    if (action.name === "key_command" && action.args.command === "new_document") return this.ax.newDocument(ref.pid);
     if (action.name === "navigate") {
       // Prefer the browser's own toolbar button (semantic); fall back to its shortcut, sent to that app only.
       const nav = action.args.nav ?? "back";
@@ -321,30 +330,38 @@ export class DesktopExecutor implements Executor {
     return { ok: true, backend: "api", detail: res.detail, ...(await this.awaitFront(before, res.appName ?? args.app ?? "", false)) };
   }
 
-  /** Wait for the OS to bring the opened app forward (Reflex never takes focus itself). */
+  /**
+   * The app (or page) that was just opened. Reflex works through Accessibility, which reaches an app
+   * whether or not it's in front — so it continues as soon as the app is running instead of waiting for
+   * macOS to finish bringing it forward (which it may delay while you're using another app).
+   */
   private async awaitFront(before: FrontApp | null, want: string, anyChange: boolean): Promise<{ surface?: SurfaceHint; detail?: string }> {
     const w = want.toLowerCase();
-    for (let i = 0; i < 80; i++) {
-      await sleep(60);
+    const named = (name: string) => {
+      const n = name.toLowerCase();
+      return !!w && (n === w || n.includes(w.split(" ")[0]) || w.includes(n));
+    };
+    for (let i = 0; i < 40; i++) {
       const front = await this.ax.frontmost();
-      if (!front || front.pid === process.pid) continue;
-      const changed = !before || front.pid !== before.pid;
-      const name = front.name.toLowerCase();
-      if ((w && (name.includes(w.split(" ")[0]) || w.includes(name))) || (anyChange && changed) || (!w && changed)) {
-        const surface = await this.tracker.capture();
-        return surface ? { surface } : {};
+      if (front && front.pid !== process.pid) {
+        const changed = !before || front.pid !== before.pid;
+        // A page opened in the browser that was already in front: that browser is the surface.
+        const browserInFront = !w && anyChange && /\b(chrome|chromium|safari|firefox|edge|brave|arc|opera|vivaldi)\b/i.test(front.name);
+        if ((w && named(front.name)) || (anyChange && changed) || (!w && changed) || (browserInFront && i >= 2)) {
+          const surface = await this.tracker.capture();
+          return surface ? { surface } : {};
+        }
       }
-    }
-    // The app started but something (a system dialog, another window) is still in front:
-    // work with the app that was opened, not with whatever happens to be frontmost.
-    if (w) {
-      const apps = await this.ax.runningApps();
-      const hit = apps.find((a) => a.name.toLowerCase() === w) ?? apps.find((a) => a.name.toLowerCase().includes(w.split(" ")[0]) || w.includes(a.name.toLowerCase()));
-      if (hit) {
-        const surface: SurfaceHint = { surfaceId: `ax:${hit.pid}`, backend: "accessibility", app: { name: hit.name, pid: hit.pid, ...(hit.bundleId ? { bundleId: hit.bundleId } : {}) } };
-        this.tracker.set(surface);
-        return { surface };
+      if (w && i >= 1) {
+        const apps = await this.ax.runningApps();
+        const hit = apps.find((a) => a.name.toLowerCase() === w) ?? apps.find((a) => named(a.name));
+        if (hit) {
+          const surface: SurfaceHint = { surfaceId: `ax:${hit.pid}`, backend: "accessibility", app: { name: hit.name, pid: hit.pid, ...(hit.bundleId ? { bundleId: hit.bundleId } : {}) } };
+          this.tracker.set(surface);
+          return { surface };
+        }
       }
+      await sleep(50);
     }
     const surface = await this.tracker.capture();
     return surface ? { surface } : {};

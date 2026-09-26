@@ -168,7 +168,7 @@ async function models(): Promise<Node[]> {
 async function voice(): Promise<Node[]> {
   const nodes: Node[] = [
     h("h1", null, "Talk to Reflex"),
-    h("p", { class: "lead" }, "Click the blue button in the task bar to talk hands-free, or the microphone to dictate. Reflex answers out loud at meaningful moments — “I'll take care of that.”, “The form is ready — should I submit it?”, “Done.” — never a running commentary. Speech stays on your computer."),
+    h("p", { class: "lead" }, "Click the blue button in the task bar to talk hands-free, or the microphone to dictate. Reflex speaks only when it needs you or has an answer you asked for — “The form is ready. Do you want me to submit it?” — and never narrates what it's doing. Speech stays on your computer."),
   ];
   const voices = await bridge.invoke<{ id: string; name: string; lang: string; quality: string }[]>("voice:voices");
   const lang = navigator.language.slice(0, 2);

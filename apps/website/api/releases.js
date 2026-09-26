@@ -1,6 +1,6 @@
 // GET /api/releases — the latest Reflex release, straight from GitHub Releases.
 // Only artifacts that actually exist are returned; the page shows nothing it can't link to.
-// Configure REFLEX_RELEASES_REPO=owner/name (and optionally GITHUB_TOKEN for a higher rate limit).
+// Reads REFLEX_RELEASES_REPO=owner/name (default: webdpro-in/reflex) and optionally GITHUB_TOKEN for a higher rate limit.
 
 const PLATFORMS = [
   { id: "mac-arm64", os: "macOS", label: "macOS — Apple Silicon", test: (n) => /\.dmg$/i.test(n) && /arm64/i.test(n) },
@@ -39,7 +39,7 @@ export function normalize(release) {
 }
 
 export default async function handler(req, res) {
-  const repo = process.env.REFLEX_RELEASES_REPO;
+  const repo = process.env.REFLEX_RELEASES_REPO || "webdpro-in/reflex";
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
     res.setHeader("Cache-Control", "s-maxage=60");

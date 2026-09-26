@@ -54,7 +54,13 @@ jobs:
       - run: npm run build -w @reflex/desktop
       - name: Build and publish installers
         working-directory: apps/desktop
-        run: npx electron-builder ${{ matrix.target }} --config electron-builder.yml --publish always
+        shell: bash
+        run: |
+          # An unset repository secret arrives as an empty string, which electron-builder reads as
+          # "sign with the file at ''" and fails. Without a certificate, build unsigned (ad-hoc on macOS).
+          if [ -z "$CSC_LINK" ]; then unset CSC_LINK CSC_KEY_PASSWORD; export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
+          if [ -z "$APPLE_API_KEY" ]; then unset APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER; fi
+          npx electron-builder ${{ matrix.target }} --config electron-builder.yml --publish always
         env:
           # Optional code signing / notarization (add these repository secrets to enable).
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -66,8 +72,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y xvfb
-          chmod +x apps/desktop/release/*.AppImage
-          (xvfb-run -a apps/desktop/release/*.AppImage --no-sandbox --appimage-extract-and-run > smoke.log 2>&1 &) ; sleep 25
+          # The unpacked build is exactly what the AppImage/deb/rpm contain (runners have no FUSE for AppImages).
+          (xvfb-run -a apps/desktop/release/linux-unpacked/reflex --no-sandbox > smoke.log 2>&1 &) ; sleep 25
           grep -v "^$" smoke.log | tail -20 || true
           pgrep -f "reflex" >/dev/null && echo "Reflex is running" || (echo "Reflex did not stay running" && exit 1)
 

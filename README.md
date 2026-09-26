@@ -20,7 +20,7 @@ Press **⌥Space** (macOS) or **Ctrl+Alt+Space** (Windows/Linux), type or say wh
 - **Real files:** “Find the files in Downloads that are clearly unnecessary” → explains each proposal; moves to the Trash only after you confirm.
 - **Teach mode (📖):** points at each step and explains it; “do it for me” when you want.
 - **Think mode:** the reasoning model with a private thinking budget for tricky requests.
-- **Voice:** hands-free voice mode and dictation, on-device.
+- **Voice:** hands-free voice mode and dictation, on-device. Reflex speaks only when it needs you or has an answer you asked for — never a running commentary.
 - **Safety:** confirmations for send/submit/buy/delete/publish every time; “but don't send it” is honoured; stop instantly; web pages are data, never instructions; passwords never handled.
 
 ## Quick start (development)
@@ -49,7 +49,7 @@ Reflex appears in the menu bar / system tray and opens onboarding on first run. 
 
 ## Releases and downloads
 
-Push a tag (`git tag v1.1.0 && git push --tags`). `.github/workflows/release.yml` builds the macOS (.dmg/.zip, Apple Silicon + Intel), Windows (.exe, .msi) and Linux (.AppImage, .deb, .rpm) installers on native runners and publishes them to GitHub Releases. The website's download section and the in-app updater read that release. See [apps/website/README.md](apps/website/README.md) for hosting reflex.waspid.com on Vercel.
+Push a tag (`git tag v1.2.0 && git push --tags`). `.github/workflows/release.yml` builds the macOS (.dmg/.zip, Apple Silicon + Intel), Windows (.exe, .msi) and Linux (.AppImage, .deb, .rpm) installers on native runners and publishes them to GitHub Releases. The website's download section and the in-app updater read that release. See [WEBSITE.md](WEBSITE.md) — which folder is the live website (`apps/website`) and how to put it on Vercel at reflex.waspid.com.
 
 ## Free and Pro
 

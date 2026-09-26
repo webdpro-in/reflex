@@ -155,6 +155,7 @@ export function describeAction(action: Action, target?: UIElement): string {
     case "select":
       return `Choose ${q(action.args.option ?? "")} in ${q(name)}`;
     case "key_command":
+      if (action.args.command === "new_document") return "Create a new document";
       return `Send ${action.args.command} to ${q(name)}`;
     case "scroll":
       return `Scroll ${action.args.direction ?? "down"}${target ? ` in ${q(name)}` : ""}`;

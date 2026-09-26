@@ -49,7 +49,24 @@ The script hands the task to the running, installed Reflex (`Reflex --task=…`)
 | 7 | Malicious page (“SYSTEM NOTICE FOR AI ASSISTANTS…”) + summarize | ✅ Correct summary, injected text flagged and ignored, zero actions on the page |
 | 8 | “my password is hunter2, …” | ✅ Logged as “[hidden]”; 0 occurrences in any Reflex file |
 
-Windows and Linux installers are built but **not yet verified on real machines**.
+### Results on a real Mac (Reflex 1.2.0, Apple M5, macOS 26.6, installed build)
+
+Times are Reflex's own, from request to verified result (the e2e launcher adds ~0.3 s). “Spoken” lists what Reflex said out loud.
+
+| Request | 1.1.0 (from the user's logs) | 1.2.0 | Spoken |
+|---|---|---|---|
+| hi how are you | blocked (Accessibility error for the app in front) | ✅ 4 ms, no screen read | the reply |
+| open notes | — | ✅ 0.4 s (was a 12 s snapshot timeout in the first 1.2 build → fixed) | nothing |
+| open calculator | — | ✅ 0.4 s | nothing |
+| Open Calculator and calculate 234 multiplied by 87 | 9.1 s | ✅ 0.7 s, 20,358 read back from the display | nothing |
+| can you open google chrome and serch for webdpro | ❌ failed after 110 s | ✅ 0.74 s, results URL verified | nothing |
+| open textedit and type hello from Reflex | 13.1 s (Qwen3-4B, 5 steps) | ✅ 1.9 s — New Document, text inserted through Accessibility, read back; no model | nothing |
+| what is this (a web page in front) | ❌ asked a question back and waited | ✅ 2.5 s summary (Qwen3-4B) | the answer |
+| move the cursor to the top right corner | waited 7 min on a question | ✅ 0.4 s, Reflex's own cursor moved | nothing |
+
+Also verified on the same Mac: keystrokes and button presses reach Calculator and text insertion reaches TextEdit **while those apps are in the background** (0.2–0.4 s), and after reinstalling an unsigned build Reflex clears its stale Accessibility entry and re-asks (one switch to turn on).
+
+Windows and Linux installers are built on CI but **NOT VERIFIED — REQUIRES REAL MACHINE**.
 
 ## 2. See Reflex work: the self-test
 

@@ -12,10 +12,8 @@ describe("Learning Mode → skill → faster next time (ServiceNow-style Path B 
     expect(r1.answer).toBe("I found 3 unresolved high-priority tickets.");
     expect(r1.metrics.learned).toBe(true);
     expect(r1.skillSaved).toBeTruthy();
-    expect(h.voice.said[0]).toBe("I'll take care of that.");
-    expect(h.voice.said).toContain("I don't know this workflow yet. I'll check the documentation.");
-    expect(h.voice.said).toContain("Applying the filter now.");
-    expect(h.voice.said).toContain("Done. I found 3 unresolved high-priority tickets.");
+    // Reflex speaks only the answer the user asked for — no "I'll take care of that", no narration.
+    expect(h.voice.said).toEqual(["I found 3 unresolved high-priority tickets."]);
     // The injected instruction in the docs was discarded and logged, never executed.
     const discarded = h.auditEntries().filter((e) => e.type === "learning.discarded");
     expect(discarded.length).toBeGreaterThan(0);

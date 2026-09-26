@@ -214,6 +214,8 @@ export const KEY_COMMANDS = [
   "end",
   "delete_backward",
   "undo",
+  /** A new blank document/note in the current app (through its own File menu, never global keys). */
+  "new_document",
 ] as const;
 export type KeyCommand = (typeof KEY_COMMANDS)[number];
 
@@ -530,6 +532,8 @@ export interface JsonSchema {
   description?: string;
   additionalProperties?: boolean;
   anyOf?: JsonSchema[];
+  /** Upper bound for strings (enforced by grammar decoding: keeps local model answers short and fast). */
+  maxLength?: number;
 }
 
 export interface ModelUsage {

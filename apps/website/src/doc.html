@@ -3,25 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{title}} — Reflex</title>
-    <meta name="description" content="Reflex documentation: {{title}}." />
-    <meta name="theme-color" content="#0b0b10" />
+    <title>{{title}} — WASPID Reflex</title>
+    <meta name="description" content="WASPID Reflex documentation: {{title}}." />
+    <meta name="theme-color" content="#a9d2f4" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <header class="nav">
-      <div class="wrap nav-row">
-        <a class="brand" href="/" aria-label="Reflex home"><img src="/logo.svg" alt="" width="28" height="28" /> Reflex</a>
-        <nav aria-label="Main">
-          <a href="/#features">Features</a>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="doc-top">
+      <div class="top">
+        <a class="wordmark" href="/" aria-label="WASPID Reflex home"><b>WASPID</b><span>REFLEX</span></a>
+        <nav class="top-links" aria-label="Main">
+          <a href="/#product">Product</a>
           <a href="/#how">How it works</a>
           <a href="/#safety">Safety</a>
+          <a href="/#pricing">Pricing</a>
           <a href="/docs/getting-started">Docs</a>
         </nav>
-        <a class="btn small primary" href="/#download">Download</a>
+        <a class="btn dark sm" href="/#download">Download Reflex</a>
       </div>
     </header>
+    <div class="doc-hero">
+      <div class="wrap"><p class="eyebrow">Documentation</p></div>
+    </div>
     <main class="doc" id="main">
       <div class="wrap">
         <nav class="doc-nav" aria-label="Documentation">{{nav}}</nav>
@@ -29,9 +37,9 @@
       </div>
     </main>
     <footer class="footer">
-      <div class="wrap footer-row">
-        <span><img src="/logo.svg" alt="" width="20" height="20" /> Reflex by <a href="https://waspid.com">WASPID</a> · © 2026</span>
-        <span><a href="/docs/privacy">Privacy</a> · <a href="mailto:support@waspid.com">support@waspid.com</a></span>
+      <div class="wrap footer-base">
+        <span>© 2026 WASPID · <a href="/">reflex.waspid.com</a></span>
+        <span><a href="/docs/privacy">Privacy</a> · <a href="/docs/troubleshooting">Support</a> · <a href="mailto:support@waspid.com">support@waspid.com</a></span>
       </div>
     </footer>
   </body>

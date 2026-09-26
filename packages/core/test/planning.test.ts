@@ -162,10 +162,15 @@ describe("schemas, tools, voice, notifications", () => {
     expect(() => reg.register({ contract: { name: "incomplete" } as never, run: async () => ({}) })).toThrow(/missing version/);
   });
 
-  it("speaks only at meaningful state changes and never reads secrets", () => {
-    expect(sentenceFor({ kind: "task_started" }, "minimal")).toBeNull();
-    expect(sentenceFor({ kind: "completed", result: "I found 23 tickets." }, "minimal")).toBe("Done. I found 23 tickets.");
-    expect(sentenceFor({ kind: "step", say: "Your password: hunter2 is set" }, "normal")).not.toContain("hunter2");
+  it("speaks only when needed and never reads secrets", () => {
+    // Answers the user asked for are spoken as-is — no "Done." preamble.
+    expect(sentenceFor({ kind: "answer", text: "I found 23 tickets." }, "normal")).toBe("I found 23 tickets.");
+    // Minimal: only what needs the user.
+    expect(sentenceFor({ kind: "answer", text: "I found 23 tickets." }, "minimal")).toBeNull();
+    expect(sentenceFor({ kind: "confirmation", phrase: "Do you want me to send it?" }, "minimal")).toBe("Do you want me to send it?");
+    // Problems: the first sentence only (the panel shows the rest).
+    expect(sentenceFor({ kind: "failed", reason: "I can't see Notes. Open System Settings → Accessibility and turn on Reflex." }, "normal")).toBe("I can't see Notes.");
+    expect(sentenceFor({ kind: "teach", say: "Your password: hunter2 is set" }, "normal")).not.toContain("hunter2");
   });
 
   it("routes notifications by event, settings and plan", () => {

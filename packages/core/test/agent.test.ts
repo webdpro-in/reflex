@@ -13,7 +13,16 @@ import {
   parseWrite,
   peelLeadingOpen,
   numberPattern,
+  normalizeRequest,
+  parseSmallTalk,
+  parseCursorMove,
+  handledByRules,
+  isNoiseTranscript,
+  parseVoiceCommand,
 } from "../src/planning/rules.js";
+import { isEchoOf } from "../src/voice/policy.js";
+import { SkillMemory, MemorySkillPersistence } from "../src/memory/skills.js";
+import type { Skill } from "../src/types.js";
 import { parseFileTask, classifyForCleanup, originalName } from "../src/files/cleanup.js";
 import { selectElements } from "../src/planning/prompts.js";
 import { redactSecrets } from "../src/policy/risk.js";
@@ -410,5 +419,166 @@ describe("File tasks (Downloads cleanup)", () => {
     const del = h.hud.confirms.filter((c) => c.categories.includes("delete"));
     expect(del.at(-1)!.summary).toMatch(/move 5 items .* from Downloads to the Trash/);
     expect(r.answer).toMatch(/Moved 5 items/);
+  });
+});
+
+describe("Instant, quiet and forgiving (found in real use)", () => {
+  it("understands how people actually ask: wake words, politeness and typos", () => {
+    expect(normalizeRequest("Hey Reflex, can you please open google chrome and serch for webdpro?")).toBe("open google chrome and search for webdpro?");
+    expect(normalizeRequest("can you open google chrome and serch for webdpro")).toBe("open google chrome and search for webdpro");
+    expect(normalizeRequest("could you open notes and type hi please")).toBe("open notes and type hi");
+    expect(normalizeRequest("I want you to opne calculater")).toBe("open calculator");
+    expect(normalizeRequest("Hey, open reflex.")).toBe("open reflex.");
+    // Dictated text is never "corrected".
+    expect(normalizeRequest('please write: "can you serch"')).toBe('write: "can you serch"');
+    expect(handledByRules("open notes and type hi")).toBe(true);
+    expect(handledByRules("open google chrome and search for webdpro")).toBe(true);
+    expect(handledByRules("find my latest invoice and pay it")).toBe(false);
+  });
+
+  it("parses plain dictation, site searches, screen questions and cursor moves", () => {
+    expect(parseWrite("type hi")).toBe("hi");
+    expect(parseWrite("Type hi.")).toBe("hi");
+    expect(parseWrite("type hello world")).toBe("hello world");
+    expect(parseWrite("write hello there")).toBe("hello there");
+    expect(parseWrite("write me a poem")).toBeNull();
+    expect(parseWrite("type hi in Notes")).toBeNull();
+    expect(parseWrite("type the password")).toBeNull();
+    expect(parseSearch("search YouTube for lo-fi music")).toEqual({ query: "lo-fi music", web: true, site: "youtube" });
+    expect(parseSearch("search for Ada Lovelace on Wikipedia")).toEqual({ query: "Ada Lovelace", web: true, site: "wikipedia" });
+    expect(parseSearch("search for webdpro")).toEqual({ query: "webdpro", web: false });
+    for (const q of ["what is this", "what's on my screen", "understand what it is", "what am I looking at", "describe this page", "explain this error"]) expect(parseReadRequest(q)).toBe(true);
+    expect(parseReadRequest("what is 2 plus 2")).toBe(false);
+    expect(parseCursorMove("move the cursor to corner")).toEqual({ spot: "bottom-right", mine: false });
+    expect(parseCursorMove("move my mouse to the top left corner")).toEqual({ spot: "top-left", mine: true });
+    expect(parseCursorMove("move the cursor to the center of the screen")).toEqual({ spot: "center", mine: false });
+    expect(parseSmallTalk("hi how are you")).toMatchObject({ speak: true });
+    expect(parseSmallTalk("Thank you.")).toEqual({ reply: "You're welcome.", speak: false });
+    expect(parseSmallTalk("open notes")).toBeNull();
+    expect(isNoiseTranscript("you")).toBe(true);
+    expect(isNoiseTranscript("Thanks for watching!")).toBe(true);
+    expect(isNoiseTranscript("open notes")).toBe(false);
+  });
+
+  it("recognizes Reflex's own voice coming back through the microphone", () => {
+    expect(isEchoOf("Done.", "Done.")).toBe(true);
+    expect(isEchoOf("No relevant elements available.", "No relevant elements available to express gratitude.")).toBe(true);
+    // A reply that repeats words of the question is the user talking.
+    expect(isEchoOf("yes, send it", "The message is ready. Do you want me to send it?")).toBe(false);
+    expect(isEchoOf("open notes and type hi", "Hi! What can I do for you?")).toBe(false);
+  });
+
+  it("answers small talk instantly, without the screen (even with Accessibility off) and without a model", async () => {
+    const reason = new ScriptedModel("qwen3-4b", "reason", () => {
+      throw new Error("no model needed");
+    });
+    const h = makeHarness({ world: "computer", pool: { reason } });
+    const r = await h.orch.start("hi how are you", "voice");
+    expect(r.status).toBe("completed");
+    expect(r.answer).toBe("I'm doing well, thanks! What can I do for you?");
+    expect(h.voice.said).toEqual([r.answer]);
+    expect(h.pc.gen).toBe(0);
+    // Thanks is acknowledged in the panel, not out loud; noise is ignored.
+    expect((await h.orch.start("Thank you.", "voice")).answer).toBe("You're welcome.");
+    expect((await h.orch.start("you", "voice")).answer).toBeUndefined();
+    expect(h.voice.said).toHaveLength(1);
+    expect(reason.calls).toHaveLength(0);
+    // Small talk is never what "do the same again" repeats, and never becomes a skill.
+    expect(h.skills.list()).toHaveLength(0);
+  });
+
+  it("open notes and type hi: a new note (never an existing one), no model, nothing said", async () => {
+    const reason = new ScriptedModel("qwen3-4b", "reason", () => {
+      throw new Error("no model needed");
+    });
+    const h = makeHarness({ world: "computer", pool: { reason } });
+    const r = await h.orch.start("open notes and type hi", "voice");
+    expect(r.status).toBe("completed");
+    expect(h.pc.front).toBe("Notes");
+    expect(h.pc.notes).toEqual(["Groceries: milk, eggs", "Meeting notes", "hi"]);
+    expect(reason.calls).toHaveLength(0);
+    expect(r.metrics.levels[2]).toBe(0);
+    expect(h.voice.said).toEqual([]);
+    // Typing into whatever is focused afterwards ("type bye") continues the same note.
+    await h.orch.start("type bye", "text");
+    expect(h.pc.notes.at(-1)).toBe("hibye");
+  });
+
+  it("“can you open google chrome and serch for webdpro” is an instant web search", async () => {
+    const reason = new ScriptedModel("qwen3-4b", "reason", () => {
+      throw new Error("no model needed");
+    });
+    const h = makeHarness({ world: "computer", pool: { reason } });
+    const r = await h.orch.start("can you open google chrome and serch for webdpro", "voice");
+    expect(r.status).toBe("completed");
+    expect(h.pc.url).toBe("https://www.google.com/search?q=webdpro");
+    expect(reason.calls).toHaveLength(0);
+    expect(h.voice.said).toEqual([]);
+    const y = await h.orch.start("search YouTube for cats", "text");
+    expect(y.status).toBe("completed");
+    expect(h.pc.url).toBe("https://www.youtube.com/results?search_query=cats");
+  });
+
+  it("“what is this” reads the screen and answers out loud instead of asking a question", async () => {
+    const reason = new ScriptedModel("qwen3-4b", "reason", (req) =>
+      req.schema.properties?.summary ? { summary: "This is Google search results for Apple.", suspicious: false } : step({ status: "ask_user", value: "What do you mean?" }),
+    );
+    const h = makeHarness({ world: "computer", pool: { reason } });
+    h.pc.front = "Google Chrome";
+    h.pc.navigateTo("https://www.google.com/search?q=Apple");
+    const r = await h.orch.start("can you understand what it is?", "voice");
+    expect(r.status).toBe("completed");
+    expect(r.answer).toBe("This is Google search results for Apple.");
+    expect(h.voice.said).toEqual(["This is Google search results for Apple."]);
+    expect(h.hud.asks).toEqual([]);
+  });
+
+  it("moves its own cursor on request (never the user's pointer)", async () => {
+    const h = makeHarness({ world: "computer" });
+    const r = await h.orch.start("move the cursor to the top left corner", "text");
+    expect(r.status).toBe("completed");
+    expect(h.cursor.lastMove).toEqual({ x: 48, y: 48, w: 0, h: 0 });
+    expect(h.pc.log).toEqual([]);
+  });
+
+  it("repairs skills that remembered a text field by its contents", () => {
+    const persistence = new MemorySkillPersistence();
+    const step = (label: string, text: string) => ({ id: "s", action: { name: "set_text" as const, target: { role: "textbox" as const, label }, args: { text } }, risk: "low" as const, categories: [], verify: { kind: "none" as const } });
+    persistence.file = {
+      version: 1,
+      failureKnowledge: [],
+      skills: [
+        { id: "a", name: "Notes", app: { name: "Notes" }, intent: { label: "open notes and type hi", normalized: "open notes type hi", examples: [] }, params: [], steps: [step("\u00a0\u00a0", "hi")], verifyTask: { kind: "none" }, failures: [], confidence: 0.8, successCount: 1, failureCount: 0, source: { kind: "planner_synthesis", learnedAt: 0 }, enabled: true, schemaVersion: 1, createdAt: 0, updatedAt: 0 } as Skill,
+        { id: "b", name: "TextEdit", app: { name: "TextEdit" }, intent: { label: "write hello", normalized: "write hello", examples: [] }, params: [], steps: [step("hello", "hello")], verifyTask: { kind: "none" }, failures: [], confidence: 0.8, successCount: 1, failureCount: 0, source: { kind: "planner_synthesis", learnedAt: 0 }, enabled: true, schemaVersion: 1, createdAt: 0, updatedAt: 0 } as Skill,
+        { id: "c", name: "Chrome", app: { name: "Google Chrome" }, intent: { label: "you", normalized: "you", examples: [] }, params: [], steps: [], verifyTask: { kind: "none" }, failures: [], confidence: 0.8, successCount: 1, failureCount: 0, source: { kind: "planner_synthesis", learnedAt: 0 }, enabled: true, schemaVersion: 1, createdAt: 0, updatedAt: 0 } as Skill,
+      ],
+    };
+    const mem = new SkillMemory(persistence);
+    expect(mem.get("a")!.steps[0].action.target!.label).toBe("");
+    expect(mem.get("b")!.steps[0].action.target!.label).toBe("");
+    // A stray transcription is never matched as a skill.
+    expect(mem.best("you", { name: "Google Chrome" })).toBeNull();
+  });
+
+  it("changes its own voice when asked — and nothing else", async () => {
+    expect(parseVoiceCommand("speak faster")).toEqual({ kind: "rate", delta: 0.2 });
+    expect(parseVoiceCommand("talk a bit slower.")).toEqual({ kind: "rate", delta: -0.2 });
+    expect(parseVoiceCommand("louder")).toEqual({ kind: "volume", delta: 0.15 });
+    expect(parseVoiceCommand("mute your voice")).toEqual({ kind: "enabled", on: false });
+    expect(parseVoiceCommand("turn your voice back on")).toEqual({ kind: "enabled", on: true });
+    expect(parseVoiceCommand("change your voice")).toEqual({ kind: "settings", tab: "voice" });
+    expect(parseVoiceCommand("open settings")).toBeNull(); // the computer's System Settings
+    expect(parseVoiceCommand("allow reflex to delete files")).toBeNull();
+    const h = makeHarness({ world: "computer" });
+    const got: string[] = [];
+    (h.orch as unknown as { host: { voiceControl: (c: { kind: string }) => { reply: string; speak: boolean } } }).host.voiceControl = (c) => {
+      got.push(c.kind);
+      return { reply: "Okay — speaking faster (1.20×).", speak: true };
+    };
+    const r = await h.orch.start("Hey Reflex, can you speak faster please", "voice");
+    expect(r.status).toBe("completed");
+    expect(got).toEqual(["rate"]);
+    expect(h.voice.said).toEqual(["Okay — speaking faster (1.20×)."]);
+    expect(h.pc.gen).toBe(0);
   });
 });

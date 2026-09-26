@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.2.0 — September 2026
+
+Faster, quieter and more forgiving — fixes from real use on a Mac.
+
+### Speed
+- Common requests run without any AI model, in milliseconds after the app opens: “open Notes and type hi”, “type …”, “search YouTube for …”, web searches, calculations, going back, opening apps and sites.
+- Reflex no longer waits for an app to come to the front (macOS can delay that for seconds while you use another app). It types through Accessibility straight into the text field, and presses buttons and menu items directly — all of which work with the app in the background. Measured on an M-series Mac: Calculator 234×87 in 0.36 s, TextEdit File › New in 0.43 s, text insertion in 35 ms.
+- Local model steps are about twice as fast: short, grammar-capped answers, fewer elements in the prompt, and Think mode reasons only before the first step and after a setback (Qwen3-4B ≈ 1.5 s per step, down from ≈ 5 s).
+- Plain “open Notes” is instant (no model); learned skills never slow down requests the rules already handle.
+
+### Voice — speaks only when needed
+- No more narration: Reflex no longer says “I'll take care of that”, “Done”, “Opened Notes and typed hi”, “Stopped” or “I'll remember how to do this”. The cursor and the reply panel show progress.
+- It speaks questions, confirmations, problems (first sentence only) and answers you asked for (“what is this page?”, “what time is it?”, file findings).
+- Voice mode no longer hears itself: Reflex's own speech picked up by the microphone, and recognizer noise from silence (“you”, “Thanks for watching!”), are ignored instead of becoming new requests.
+
+### Understanding
+- Natural phrasing: “Hey Reflex, can you please open chrome and serch for …” — wake words, politeness and common typos are handled.
+- Small talk (“hi, how are you”, “thanks”, “who are you”, “what can you do”, the time and date) is answered instantly without touching the screen.
+- “What is this?”, “what's on my screen?”, “can you understand what it is?” read the screen and answer instead of asking a question back.
+- “Open Notes and type hi” writes into a new note — never into a note you already have. “Move the cursor to the top left corner” moves Reflex's own cursor.
+- Naming the app in your request (“open Notes and …”) counts as permission to work in it for that task; sensitive steps are still confirmed and apps you blocked stay blocked.
+
+### Voice controls
+- Change Reflex's voice anytime in Settings → Voice (voice, speed, volume — applied immediately), or just ask: “speak faster”, “talk slower”, “louder”, “quieter”, “mute your voice”, “turn your voice back on”, “change your voice” (opens Voice settings). Only voice preferences can be changed this way; permissions change only in Settings.
+
+### Website
+- New reflex.waspid.com design: an open-sky hero drawn entirely in CSS/SVG (clouds, hill, grass, flowers), a live illustration of Reflex creating a note, and new sections — What is WASPID Reflex, measured speed, voice, FAQ. Downloads fall back to GitHub directly if the site's API is unavailable. [WEBSITE.md](../WEBSITE.md) explains which folder is the live site.
+
+### Reliability
+- An app that answers Accessibility slowly (e.g. Notes with hundreds of notes) can no longer freeze Reflex: every query is time-limited, screens are read within a time budget (long lists: the visible rows only), and a stuck helper restarts itself. “open Notes” went from a 12-second failure to 0.4 s.
+
+### Fixes
+- Learned skills no longer remember a text field by its contents (which never matched again); existing skills are repaired when loaded. Stray transcriptions are never saved as skills.
+- Pressing text or an icon inside a button or link presses the control.
+- Clear message when there's no focused field to type into (instead of “couldn't find “target””).
+- macOS: after an update of an unsigned build, Reflex clears its own stale Accessibility entry and asks again — you only turn the switch on.
+- Release pipeline: unsigned macOS builds no longer fail on empty signing secrets; the Linux smoke test runs without FUSE.
+
 ## 1.1.0 — September 2026
 
 Reflex now works on your real computer out of the box — no sample app required.

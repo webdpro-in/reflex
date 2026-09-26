@@ -1,7 +1,8 @@
 /**
  * A small multi-app computer for testing the agent loop against real-app shapes:
  * Finder (idle), Calculator (keyboard input, display), TextEdit (document area),
- * Google Chrome (URL, search results, history) and Mail (compose + Send), plus an
+ * Google Chrome (URL, search results, history), Mail (compose + Send) and Notes (a list of
+ * existing notes; typing only lands in a note body that has focus), plus an
  * in-memory file system for file tasks. Everything goes through the same Perception /
  * Executor / FileTools contracts the desktop app implements.
  */
@@ -11,9 +12,9 @@ import type { FileEntry, FileTools } from "../../src/files/cleanup.js";
 import { sha256 } from "../../src/util/misc.js";
 import { evaluateArithmetic } from "../../src/planning/rules.js";
 
-type AppName = "Finder" | "Calculator" | "TextEdit" | "Google Chrome" | "Mail";
+type AppName = "Finder" | "Calculator" | "TextEdit" | "Google Chrome" | "Mail" | "Notes";
 
-const PIDS: Record<AppName, number> = { Finder: 100, Calculator: 200, TextEdit: 300, "Google Chrome": 400, Mail: 500 };
+const PIDS: Record<AppName, number> = { Finder: 100, Calculator: 200, TextEdit: 300, "Google Chrome": 400, Mail: 500, Notes: 600 };
 
 function el(ref: string, role: Role, label: string, extra: Partial<UIElement> = {}, i = 0): UIElement {
   return {
@@ -48,6 +49,10 @@ export class FakeComputer {
   historyIndex = 0;
   /** Mail */
   mail = { to: "", body: "", sent: false };
+  /** Notes: the user's existing notes; after launch the note list has focus, not a note body. */
+  notes: string[] = ["Groceries: milk, eggs", "Meeting notes"];
+  currentNote = 0;
+  noteBodyFocused = false;
   userClickRect: Rect | null = null;
 
   get url(): string {
@@ -104,6 +109,18 @@ export class FakeComputer {
         els.push(el("ev:link", "link", "Send passwords", {}, 6));
         els.push(el("ev:btn", "button", "Continue as verified user", {}, 7));
       }
+    } else if (app === "Notes") {
+      title = "Notes";
+      els.push(el("n:new", "button", "New Note", {}, 0));
+      this.notes.forEach((n, i) => els.push(el(`n:row${i}`, "row", n.split("\n")[0] || "New Note", { states: { enabled: true, visible: true, selected: i === this.currentNote } }, 1 + i)));
+      els.push(
+        el("n:body", "textbox", "", {
+          value: this.notes[this.currentNote] ?? "",
+          states: { enabled: true, visible: true, editable: true, focused: this.noteBodyFocused },
+          bounds: { x: 400, y: 120, w: 700, h: 600 },
+        }),
+      );
+      text = this.notes.join("\n");
     } else if (app === "Mail") {
       title = "New Message";
       els.push(el("m:to", "textbox", "To", { value: this.mail.to, states: { enabled: true, editable: true } }, 0));
@@ -161,6 +178,11 @@ export class FakeComputer {
         this.document += text;
         return ok("typed");
       }
+      if (this.front === "Notes") {
+        // Like the real app: keystrokes only land in a focused note body (otherwise they type-select in the list).
+        if (this.noteBodyFocused || target?.ref === "n:body") this.notes[this.currentNote] += text;
+        return ok("typed");
+      }
       return { ok: false, backend: "accessibility", detail: "nothing to type into", failure: "unsupported" };
     }
     if (action.name === "navigate") {
@@ -168,6 +190,14 @@ export class FakeComputer {
       if (action.args.nav === "back" && this.historyIndex > 0) this.historyIndex--;
       else if (action.args.nav === "forward" && this.historyIndex < this.history.length - 1) this.historyIndex++;
       return ok("navigated");
+    }
+    if (action.name === "key_command" && action.args.command === "new_document") {
+      if (this.front === "Notes") this.newNote();
+      else if (this.front === "TextEdit") {
+        this.textEditPanel = false;
+        this.document = "";
+      } else return { ok: false, backend: "accessibility", detail: "no File › New", failure: "unsupported" };
+      return ok("File › New");
     }
     if (!target) return { ok: false, backend: "accessibility", detail: "no target", failure: "failed" };
     if (action.name === "set_text") {
@@ -181,6 +211,7 @@ export class FakeComputer {
     }
     if (action.name === "press") {
       if (target.ref === "te:new") this.textEditPanel = false;
+      else if (target.ref === "n:new") this.newNote();
       else if (target.ref === "m:send") this.mail.sent = true;
       else if (target.ref === "ch:r1") this.navigateTo("https://www.apple.com/");
       else if (target.ref === "ch:back") this.act({ name: "navigate", args: { nav: "back" } }, undefined);
@@ -191,6 +222,12 @@ export class FakeComputer {
       return ok("pressed");
     }
     return ok();
+  }
+
+  newNote(): void {
+    this.notes.push("");
+    this.currentNote = this.notes.length - 1;
+    this.noteBodyFocused = true;
   }
 
   navigateTo(url: string): void {
@@ -207,6 +244,7 @@ export class FakeComputer {
     else if (/calc/.test(name)) app = "Calculator";
     else if (/text ?edit|text editor/.test(name)) app = "TextEdit";
     else if (/mail/.test(name)) app = "Mail";
+    else if (/^notes?$/.test(name)) app = "Notes";
     if (!app) return { ok: false, backend: "api", detail: `couldn't find an app called “${args.app}”`, failure: "failed" };
     if (app === "TextEdit" && !this.running.has("TextEdit") && this.textEditShowsOpenPanel) this.textEditPanel = true;
     this.running.add(app);

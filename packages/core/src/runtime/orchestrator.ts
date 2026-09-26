@@ -8,6 +8,7 @@ import type {
   Level,
   NotificationEvent,
   PermissionVerdict,
+  Rect,
   ScreenObservation,
   SensitiveCategory,
   Skill,
@@ -30,6 +31,13 @@ import { awaitExpectation, defaultExpectation, evaluate, extractReport } from ".
 import {
   appMentioned,
   formatNumber,
+  handledByRules,
+  normalizeRequest,
+  parseCursorMove,
+  parseSmallTalk,
+  parseVoiceCommand,
+  siteSearchUrl,
+  type ScreenSpot,
   isBrowserApp,
   isInformationalGoal,
   numberPattern,
@@ -58,7 +66,7 @@ import {
 } from "../files/cleanup.js";
 import { NoModelAvailableError } from "../planning/router.js";
 import { TaskMemory, TaskMemoryStore } from "../memory/task.js";
-import { SKILL_THRESHOLDS } from "../memory/skills.js";
+import { SKILL_THRESHOLDS, isMeaningfulIntent } from "../memory/skills.js";
 import { sourcesForApp } from "../learning/sources.js";
 import { extractDeterministic, heuristicParamValue } from "../learning/extract.js";
 import { buildSkill, templatize, type ExecutedStep } from "../learning/promote.js";
@@ -98,7 +106,7 @@ interface PlanStep {
 }
 
 type Plan =
-  | { kind: "commands"; steps: PlanStep[]; verify?: Expectation; answer?: string; read?: boolean }
+  | { kind: "commands"; steps: PlanStep[]; verify?: Expectation; answer?: string; read?: boolean; informative?: boolean }
   | { kind: "files"; file: FileTask; steps: PlanStep[] }
   | { kind: "skill"; skill: Skill; steps: PlanStep[] }
   | { kind: "learned"; candidate: CandidateWorkflow; steps: PlanStep[]; level: Level }
@@ -141,6 +149,10 @@ interface RunningTask {
   docsContext?: string;
   stopRequestedAt?: number;
   answer?: string;
+  /** The answer is information the user asked for (it is spoken); otherwise the result is only shown. */
+  informative?: boolean;
+  /** Small talk or a cursor move: answered without looking at the screen. */
+  chat?: boolean;
 }
 
 export interface TaskResult {
@@ -450,7 +462,8 @@ export class Orchestrator {
 
   private async execute(instruction: string, source: TaskSource, cp?: TaskCheckpoint, options: TaskOptions = DEFAULT_TASK_OPTIONS): Promise<TaskResult> {
     // Conversational references ("do the same thing again") resolve against the session first.
-    const resolved = cp ? { goal: cp.instruction } : this.session.resolve(instruction);
+    // "Hey Reflex, can you please open chrome and serch for X?" → "open chrome and search for X?".
+    const resolved = cp ? { goal: cp.instruction } : this.session.resolve(normalizeRequest(instruction));
     const task = this.newTask(instruction, source, cp?.taskId, cp ? { ...options, mode: cp.teach ? "teach" : "fast" } : options, resolved.goal);
     this.current = task;
     this.halted = false;
@@ -463,12 +476,19 @@ export class Orchestrator {
       this.emitSnapshot();
       audit.record(cp ? "task.resumed" : "task.started", { instruction: clip(instruction, 300), source, mode: task.options.mode, think: task.options.think }, task.id);
       this.notify("started", cp ? "Resuming" : "Working on it", clip(instruction, 120));
+      // Small talk, "what time is it", "move the cursor to the corner": instant, no screen needed.
+      const direct = cp ? null : await this.direct(task);
+      if (direct) {
+        result = direct;
+      } else {
       cursor.setState("looking");
       cursor.gesture("nod");
-      if (!cp) this.speak({ kind: "task_started" });
 
       task.surface = cp?.surface ?? (await raceAbort(this.host.perception.currentSurface(task.controller.signal), task.controller.signal));
-      let obs = await this.observe(task);
+      // "open X and …" that the rules handle doesn't need to read the app that happens to be in front
+      // (reading a big app's screen can take longer than the whole task).
+      const opensFirst = !cp && handledByRules(task.working) && !!peelLeadingOpen(task.working.split("\n")[0], { inBrowser: false }, true);
+      let obs = opensFirst ? this.glance(task) : await this.observe(task);
       task.memory.app = obs.app;
 
       await this.checkWorkingHours(task);
@@ -480,8 +500,9 @@ export class Orchestrator {
         const file = this.host.files ? parseFileTask(task.working) : null;
         if (file) task.plan = { kind: "files", file, steps: [] };
         else {
-          // A learned skill for the whole request (including any "open X" part) goes first.
-          task.plan = (await this.matchSkill(task, task.working, obs)) ?? undefined;
+          // A learned skill for the whole request (including any "open X" part) goes first — unless the
+          // Level 0 rules handle it completely, which is always faster than replaying a skill.
+          task.plan = handledByRules(task.working) ? undefined : ((await this.matchSkill(task, task.working, obs)) ?? undefined);
           if (!task.plan) {
             obs = await this.runPrelude(task, obs);
             task.plan = await this.resolvePlan(task, obs);
@@ -495,8 +516,8 @@ export class Orchestrator {
       else if (plan.kind === "files") await this.runFiles(task, plan.file);
       else await this.runPlan(task);
 
-      obs = await this.observe(task);
-      result = await this.complete(task, obs);
+      result = await this.complete(task);
+      }
     } catch (err) {
       result = err instanceof ConstraintReached ? await this.completeAtConstraint(task, err) : this.handleError(task, err);
     } finally {
@@ -524,7 +545,7 @@ export class Orchestrator {
       ...(last ? { app: last.app.name } : {}),
       ...(last?.url ? { url: last.url } : {}),
       ...(task.surface ? { surface: task.surface } : {}),
-      kind: task.plan?.kind === "files" ? "files" : "ui",
+      kind: task.chat ? "chat" : task.plan?.kind === "files" ? "files" : "ui",
       ...(task.folder ? { folder: task.folder } : {}),
       ...(task.metrics.usedSkillId ? { skillId: task.metrics.usedSkillId } : result.skillSaved ? { skillId: result.skillSaved } : {}),
       options: task.options,
@@ -542,7 +563,6 @@ export class Orchestrator {
     cursor.setState("completed");
     cursor.gesture("nod");
     hud.finish("completed", err.message);
-    this.speak({ kind: "completed", result: err.message });
     this.notify("completed", "Done", err.message);
     audit.record("task.completed", { answer: err.message, actions: task.metrics.actions, stoppedAtConstraint: task.forbidden }, task.id);
     return { taskId: task.id, status: "completed", answer: err.message, metrics: task.metrics };
@@ -562,7 +582,6 @@ export class Orchestrator {
       this.checkpoint(task);
       const haltMs = task.stopRequestedAt ? this.now() - task.stopRequestedAt : 0;
       audit.record("task.halted", { status: kind, loopHaltMs: haltMs }, task.id);
-      this.speak({ kind: kind === "paused" ? "paused" : "stopped" });
       hud.finish(kind, kind === "paused" ? "Paused" : "Stopped");
       return { taskId: task.id, status: kind, metrics: task.metrics };
     }
@@ -572,7 +591,6 @@ export class Orchestrator {
       audit.record("task.declined", { what: err.what }, task.id);
       cursor.setState("idle");
       hud.finish("stopped", "Okay — I stopped before that step. Nothing was submitted.");
-      this.speak({ kind: "stopped" });
       this.notify("blocked", "Stopped at your request", err.what);
       return { taskId: task.id, status: "stopped", reason: err.message, metrics: task.metrics };
     }
@@ -584,9 +602,48 @@ export class Orchestrator {
     cursor.setState("failed");
     cursor.gesture("shake");
     hud.finish(status, reason);
-    this.speak({ kind: "failed", reason: clip(reason, 160) });
+    this.speak({ kind: status === "blocked" ? "blocked" : "failed", reason });
     this.notify(status === "blocked" ? "blocked" : "failed", status === "blocked" ? "Reflex needs you" : "Reflex stopped", clip(reason, 160));
     return { taskId: task.id, status, reason, metrics: task.metrics };
+  }
+
+  // ───────────────────────────── Direct replies ─────────────────────────────
+
+  /**
+   * Answers that need no screen and no model: small talk, questions about Reflex, the time, and
+   * moving Reflex's own cursor. Instant, and never blocked by a missing permission.
+   */
+  private async direct(task: RunningTask): Promise<TaskResult | null> {
+    const text = task.working.trim();
+    const voiceCmd = this.host.voiceControl ? parseVoiceCommand(text) : null;
+    const talk = voiceCmd ? this.host.voiceControl!(voiceCmd) : parseSmallTalk(text, new Date(this.now()));
+    const move = talk ? null : parseCursorMove(text);
+    if (!talk && !move) return null;
+    const { cursor, hud, audit } = this.host;
+    task.chat = true;
+    if (voiceCmd) audit.record("voice.preference", { change: voiceCmd.kind }, task.id);
+    let answer = talk?.reply ?? "";
+    if (move) {
+      const area = cursor.screen?.();
+      if (!area) throw new TaskFailure("I can't move my cursor on this display.");
+      cursor.setState("moving");
+      await cursor.moveTo(spotRect(area, move.spot), task.controller.signal);
+      answer = move.mine
+        ? "I moved my own cursor there — I never move your mouse pointer."
+        : `Moved my cursor to the ${move.spot.replace("-", " ")}${move.spot.includes("-") ? " corner" : ""}.`;
+    } else if (!answer && task.source !== "voice") {
+      answer = "Tell me what to do — for example “open Notes and type hi”.";
+    }
+    task.status = "completed";
+    task.metrics.finishedAt = this.now();
+    task.metrics.levels[0]++;
+    task.answer = answer || undefined;
+    task.informative = !!talk?.speak;
+    cursor.setState("completed");
+    hud.finish("completed", answer);
+    if (talk?.speak && answer) this.speak({ kind: "answer", text: answer });
+    audit.record("task.completed", { answer: answer ? clip(answer, 200) : null, actions: 0, levels: task.metrics.levels, direct: true }, task.id);
+    return { taskId: task.id, status: "completed", ...(answer ? { answer } : {}), metrics: task.metrics };
   }
 
   // ───────────────────────────── Planning ─────────────────────────────
@@ -618,7 +675,6 @@ export class Orchestrator {
     task.metrics.usedSkillId = match.skill.id;
     task.metrics.levels[1]++;
     this.host.cursor.gesture("perk");
-    this.speak({ kind: "skill_found", app: match.skill.app.name, intent: match.skill.intent.label });
     this.host.hud.notice(`Using learned skill “${match.skill.name}”${task.firstRun ? " (re-checking each step)" : ""}.`);
     return {
       kind: "skill",
@@ -636,30 +692,35 @@ export class Orchestrator {
       const [first, ...clarifications] = task.working.split("\n");
       // Only a real web browser counts as "the browser you're in" (Electron apps expose web areas too).
       const inBrowser = isBrowserApp(obs.app.name);
-      const peel = peelLeadingOpen(first, { inBrowser });
+      const peel = peelLeadingOpen(first, { inBrowser }, true);
       if (!peel) break;
       // A browser the user named ("…in Chrome") always wins over the one in front.
       const action = peel.target.url && inBrowser && !peel.action.args.app ? openAction(peel.target, obs.app.name) : peel.action;
       task.metrics.levels[0]++;
       this.host.hud.status(action.description ?? describeAction(action));
-      const out = await this.runStep(task, action, { level: 0, planKind: "commands" });
+      const out = await this.runStep(task, action, { level: 0, planKind: "commands", observation: obs, light: !peel.rest });
       if (out.kind !== "ok") {
         // Not an app after all ("open the latest issue and …"): plan the whole request instead.
         task.memory.notes.push(`Opening “${peel.target.label}” directly didn't work (${out.kind === "skipped" ? "skipped" : out.detail}).`);
+        obs = await this.observe(task);
         break;
       }
       task.prelude = true;
       task.working = [peel.rest, ...clarifications].join("\n");
       obs = out.observation;
+      // "Open Notes and type hi": the user named the app, so working in it is part of this request
+      // (for this task only; sensitive steps are still confirmed).
+      if (peel.target.app && !isBrowserApp(obs.app.name)) task.appAllowedOnce.add(appKey(obs));
+      if (!peel.rest) break;
     }
     return obs;
   }
 
   /** Level 0 plans that depend on the current app: calculators, browsers, documents. */
-  private contextualPlan(text: string, obs: ScreenObservation, goal: string): Plan | null {
+  private contextualPlan(text: string, obs: ScreenObservation, goal: string, fresh = false): Plan | null {
     const inBrowser = isBrowserApp(obs.app.name);
     // "Summarize this page": read the screen and answer — no clicks, no typing.
-    if (parseReadRequest(text) && this.host.planner.canPlan({ kind: "state", complexity: "high" })) return { kind: "commands", steps: [], read: true };
+    if (parseReadRequest(text) && this.host.planner.canPlan({ kind: "state", complexity: "high" })) return { kind: "commands", steps: [], read: true, informative: true };
     const nav = parseNavigate(text);
     if (nav) return { kind: "commands", steps: [{ action: { name: "navigate", args: { nav }, description: nav === "back" ? "Go back" : nav === "forward" ? "Go forward" : "Reload the page", origin: "user" }, level: 0 }] };
 
@@ -679,15 +740,16 @@ export class Orchestrator {
       // plan it on screen, or fail and say why.
       if (/\b(calculator|calc|spreadsheet|excel|numbers|sheets)\b/i.test(goal)) return null;
       // Plain arithmetic ("what's 12 × 7") needs no app at all.
-      return { kind: "commands", steps: [], answer };
+      return { kind: "commands", steps: [], answer, informative: true };
     }
 
     const search = parseSearch(text);
     if (search && (inBrowser || search.web)) {
-      const url = webSearchUrl(search.query, this.host.settings().browser?.searchEngine ?? "google");
+      const url = (search.site && siteSearchUrl(search.site, search.query)) || webSearchUrl(search.query, this.host.settings().browser?.searchEngine ?? "google");
+      const where = search.site ? ` on ${search.site.replace(/\b\w/g, (c) => c.toUpperCase())}` : "";
       return {
         kind: "commands",
-        steps: [{ action: { name: "open", args: { url, ...(inBrowser ? { app: obs.app.name } : {}) }, description: `Search the web for “${search.query}”`, origin: "user" }, level: 0 }],
+        steps: [{ action: { name: "open", args: { url, ...(inBrowser ? { app: obs.app.name } : {}) }, description: `Search${where || " the web"} for “${search.query}”`, origin: "user" }, level: 0 }],
         // The results page: its address, its title ("Apple - Google Search") or the query on the page.
         verify: {
           kind: "any",
@@ -697,42 +759,23 @@ export class Orchestrator {
             { kind: "text_present", text: search.query.trim() },
           ],
         },
-        answer: `Here are the web results for “${search.query}”${inBrowser ? ` in ${obs.app.name}` : ""}.`,
+        answer: where ? `Here are the results for “${search.query}”${where}.` : `Here are the web results for “${search.query}”${inBrowser ? ` in ${obs.app.name}` : ""}.`,
       };
     }
 
     const write = parseWrite(text);
-    if (write) {
-      // Only a document area: a focused text area, or one clearly larger than a single-line field.
-      // Search boxes and small inputs (e.g. the search field of an Open panel) never receive dictation.
-      const area = (e: UIElement) => (e.bounds ? e.bounds.w * e.bounds.h : 0);
-      const editable = obs.elements.filter((e) => e.role === "textbox" && e.states.editable !== false && e.capabilities.includes("set_text") && !e.states.secret);
-      const target = editable.find((e) => e.states.focused && area(e) >= 20_000) ?? editable.filter((e) => area(e) >= 60_000).sort((a, b) => area(b) - area(a))[0];
-      if (!target || obs.elements.some((e) => e.role === "dialog")) return null;
-      const desc = { ref: target.ref, role: target.role, label: target.label };
-      const empty = !(target.value ?? "").trim();
-      return {
-        kind: "commands",
-        steps: [
-          {
-            action: empty
-              ? { name: "set_text", target: desc, args: { text: write }, description: `Write “${clip(write, 40)}”`, origin: "user" }
-              : { name: "type_text", target: desc, args: { text: write }, description: `Write “${clip(write, 40)}”`, origin: "user" },
-            verify: empty ? { kind: "value_equals", target: { role: target.role, label: target.label }, value: write } : { kind: "text_present", text: write },
-            level: 0,
-          },
-        ],
-      };
-    }
+    if (write) return writePlan(write, obs, fresh);
     return null;
   }
 
   private async resolvePlan(task: RunningTask, obs: ScreenObservation): Promise<Plan> {
     const signal = task.controller.signal;
     const text = task.working.split("\n")[0];
+    // "open Notes" on its own: the app is open, nothing else to do.
+    if (task.prelude && !text.trim()) return { kind: "commands", steps: [] };
 
     // Level 0: context-aware rules for real apps, then exact commands.
-    const contextual = this.contextualPlan(text, obs, task.goal);
+    const contextual = this.contextualPlan(text, obs, task.goal, task.prelude);
     if (contextual) {
       task.metrics.levels[0]++;
       return contextual;
@@ -827,7 +870,6 @@ export class Orchestrator {
 
     cursor.setState("learning");
     cursor.gesture("curious");
-    this.speak({ kind: "learning_started" });
     hud.status("Checking approved documentation…");
     this.notify("working", "Learning", "Reading approved documentation");
 
@@ -850,7 +892,6 @@ export class Orchestrator {
     }
     task.metrics.levels[level]++;
     if (!wf) {
-      this.speak({ kind: "learning_failed", reason: "" });
       hud.notice("The documentation didn't describe this task clearly enough to follow.", "warn");
       return null;
     }
@@ -866,7 +907,6 @@ export class Orchestrator {
     task.firstRun = true;
     task.metrics.learned = true;
     task.docsContext = chunks.map((c) => c.text).join("\n\n");
-    this.speak({ kind: "learning_found", app: app.name, intent: text });
     hud.notice(`Learned from “${wf.source.title ?? wf.source.ref}”. I'll confirm each change on this first run.`);
     cursor.setState("thinking");
     return {
@@ -933,7 +973,7 @@ export class Orchestrator {
       this.host.hud.status(action.description ?? describeAction(action), { index: i, total: steps.length });
       this.emitSnapshot();
       const say = ps.say ?? action.say;
-      if (say) this.speak({ kind: "step", say });
+      if (say && task.teach) this.speak({ kind: "teach", say });
 
       const outcome = await this.runStep(task, action, { level: ps.level, verify, planKind: plan.kind, say });
       if (outcome.kind === "ok" || outcome.kind === "skipped") continue;
@@ -995,7 +1035,8 @@ export class Orchestrator {
       let r;
       try {
         r = await this.host.planner.nextStep(
-          { task: task.working, obs, history, docs: task.docsContext, conversation, novelty, priorFailures: failures, think: task.options.think },
+          // Think mode reasons before the first step and after a setback; routine steps stay fast.
+          { task: task.working, obs, history, docs: task.docsContext, conversation, novelty, priorFailures: failures, think: task.options.think && (iter === 0 || failures > 0) },
           signal,
         );
       } catch (err) {
@@ -1045,21 +1086,31 @@ export class Orchestrator {
   private async runStep(
     task: RunningTask,
     proposed: Action,
-    opts: { level: Level; verify?: Expectation; planKind: Plan["kind"]; say?: string; modelWantsConfirmation?: boolean },
+    opts: {
+      level: Level;
+      verify?: Expectation;
+      planKind: Plan["kind"];
+      say?: string;
+      modelWantsConfirmation?: boolean;
+      /** For "open": the screen the caller already has (no need to read it again). */
+      observation?: ScreenObservation;
+      /** For "open" with nothing after it: don't read the opened app's screen at all. */
+      light?: boolean;
+    },
   ): Promise<StepOutcome> {
     const signal = task.controller.signal;
     const { cursor, executor, audit } = this.host;
     throwIfAborted(signal);
     await this.ensureBudget(task);
     const t0 = this.now();
-    let obs = await this.observe(task);
+    let obs = proposed.name === "open" && opts.observation ? opts.observation : await this.observe(task);
 
     if (proposed.name === "ask_user") {
       await this.askUser(task, proposed.args.question ?? "Please confirm.", ["Continue"], false);
       return { kind: "ok", observation: obs };
     }
     if (proposed.name === "speak") {
-      if (proposed.args.say) this.speak({ kind: "step", say: proposed.args.say });
+      if (proposed.args.say && task.teach) this.speak({ kind: "teach", say: proposed.args.say });
       return { kind: "ok", observation: obs };
     }
     if (proposed.name === "open") return this.runOpen(task, proposed, obs, opts);
@@ -1074,7 +1125,11 @@ export class Orchestrator {
       let element: UIElement | undefined;
       if (proposed.target) {
         const found = await this.resolveWithRecovery(task, proposed, obs, opts.planKind);
-        if (!found) return { kind: "not_found", detail: `couldn't find “${proposed.target.label ?? proposed.target.role ?? "target"}” with confidence` };
+        if (!found) {
+          const t = proposed.target;
+          const what = t.label ? `“${t.label}”` : t.focused ? "a focused field to type into" : t.role ? `the ${t.role}` : "that control";
+          return { kind: "not_found", detail: `couldn't find ${what} on screen` };
+        }
         element = found.element;
         obs = found.observation;
       } else if (proposed.name === "scroll") {
@@ -1178,7 +1233,7 @@ export class Orchestrator {
       // Verify the expected state change.
       const exp = opts.verify ?? action.expect ?? defaultExpectation(action, element);
       // Generic "something changed" checks get a shorter window; specific post-conditions wait longer for slow apps.
-      const window = exp.kind === "screen_changed" ? 500 : VERIFY_TIMEOUT_MS;
+      const window = exp.kind === "screen_changed" ? 350 : VERIFY_TIMEOUT_MS;
       let v = await awaitExpectation(() => this.observe(task), exp, obs, { timeoutMs: window, intervalMs: VERIFY_INTERVAL_MS, signal });
       // A second, longer look for slow apps — except for generic checks on non-sensitive steps,
       // where "nothing changed" is accepted below anyway.
@@ -1233,7 +1288,7 @@ export class Orchestrator {
     return { kind: "failed", detail: "the screen kept changing under me" };
   }
 
-  private async runOpen(task: RunningTask, action: Action, obs: ScreenObservation, opts: { level: Level; planKind: Plan["kind"] }): Promise<StepOutcome> {
+  private async runOpen(task: RunningTask, action: Action, obs: ScreenObservation, opts: { level: Level; planKind: Plan["kind"]; light?: boolean }): Promise<StepOutcome> {
     const signal = task.controller.signal;
     // "open Incidents" inside an app is usually navigation: prefer an on-screen link/tab.
     if (action.args.app && !action.args.url) {
@@ -1258,9 +1313,12 @@ export class Orchestrator {
     }
     if (res.surface) task.surface = res.surface;
     // Validate: the app (or page) is really in front and showing something before planning on it.
-    let after = await this.observe(task);
+    // Nothing to do in it afterwards ("open Notes"): the launch itself was confirmed, done.
+    const light = !!opts.light && !!action.args.app && !action.args.url && !!res.surface;
+    let after = light ? this.glance(task) : await this.observe(task);
+    if (light) task.memory.lastObservation = after;
     const want = res.surface?.app.name ?? action.args.app ?? "";
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 12 && !light; i++) {
       const appOk = !want || !action.args.app || action.args.url ? true : normalize(after.app.name).includes(normalize(want).split(" ")[0]) || normalize(want).includes(normalize(after.app.name));
       const ready = after.blocked || after.elements.length > 0 || !!after.window.title;
       const urlOk = !action.args.url || !after.url || after.url.includes(safeHost(action.args.url));
@@ -1305,6 +1363,7 @@ export class Orchestrator {
       const list = ft.intent === "large" ? largestFiles(entries, 12) : [...entries].sort((a, b) => b.modifiedAt - a.modifiedAt).slice(0, 25);
       hud.report(ft.intent === "large" ? `Largest files in ${label}` : `${label}: ${entries.length} items`, list.map((e) => ({ label: e.name, detail: e.isDir ? "Folder" : new Date(e.modifiedAt).toLocaleDateString(), meta: e.isDir ? "" : fmtSize(e.size) })));
       const total = entries.reduce((n, e) => n + (e.isDir ? 0 : e.size), 0);
+      task.informative = true;
       task.answer = ft.intent === "large" && list[0] ? `The largest file in ${label} is “${list[0].name}” (${fmtSize(list[0].size)}). The files there take ${fmtSize(total)} in total.` : `${label} has ${entries.length} items (${fmtSize(total)} in files).`;
       return;
     }
@@ -1314,6 +1373,7 @@ export class Orchestrator {
     const maybe = proposals.filter((p) => p.certainty === "maybe");
     const size = (ps: CleanupProposal[]) => ps.reduce((n, p) => n + p.entry.size, 0);
     if (!proposals.length) {
+      task.informative = true;
       task.answer = `I looked through ${entries.length} items in ${label} and didn't find anything that's clearly unnecessary.`;
       return;
     }
@@ -1323,6 +1383,7 @@ export class Orchestrator {
       `Everything else in ${label} (${entries.length - clear.length} items) looks worth keeping.`,
     );
     if (!clear.length) {
+      task.informative = true;
       task.answer = `I checked ${entries.length} items in ${label}. ${maybe.length} might be unneeded, but none are clearly unnecessary, so I left everything in place.`;
       return;
     }
@@ -1525,9 +1586,8 @@ export class Orchestrator {
     this.emitSnapshot();
     if (reason) hud.notice(reason, "warn");
     hud.status(`${task.teach ? `Step ${task.memory.steps.length + 1}` : "Your turn"}: ${description}`);
-    // Teach mode always narrates each step; otherwise the voice policy decides.
-    if (task.teach) this.host.voice.say(`${description}.`);
-    else this.speak({ kind: "guide", description });
+    // Teach mode explains each step; otherwise the user is asked to do this one step themselves.
+    this.speak(task.teach ? { kind: "teach", say: `${description}.` } : { kind: "guide", description });
     this.notify("blocked", "Your turn", description);
     const exp = verify ?? action.expect ?? defaultExpectation(action, element);
     const local = new AbortController();
@@ -1641,7 +1701,7 @@ export class Orchestrator {
 
   // ───────────────────────────── Completion ─────────────────────────────
 
-  private async complete(task: RunningTask, obs: ScreenObservation): Promise<TaskResult> {
+  private async complete(task: RunningTask): Promise<TaskResult> {
     const { cursor, hud, audit, skills } = this.host;
     const plan = task.plan!;
     let answer = task.answer;
@@ -1653,9 +1713,11 @@ export class Orchestrator {
       if (!v.ok) throw new TaskFailure(`I did the steps, but the screen doesn't show the expected result (${v.detail}).`);
     }
     if (plan.kind === "commands" && plan.answer) answer = plan.answer;
+    if (plan.kind === "commands" && plan.informative) task.informative = true;
     if (plan.kind === "commands" && plan.read) {
       cursor.setState("looking");
       hud.status("Reading the screen…");
+      let obs = await this.observe(task);
       if (obs.blocked) throw new TaskFailure(obs.blocked.reason + (obs.blocked.fix ? ` ${obs.blocked.fix}` : ""), "blocked");
       // A page that was just opened may still be loading: wait (briefly) for its text.
       for (let i = 0; i < 25 && obs.text.trim().length < 80; i++) {
@@ -1678,7 +1740,11 @@ export class Orchestrator {
         throw new TaskFailure(`All steps ran, but the final check didn't pass: ${v.detail}.`);
       }
       const report = plan.kind === "skill" ? plan.skill.report : plan.candidate.report;
-      answer = extractReport(report, v.observation, task.params) ?? answer;
+      const reported = extractReport(report, v.observation, task.params);
+      if (reported) {
+        answer = reported;
+        task.informative = true;
+      }
       if (plan.kind === "skill") {
         skills.recordSuccess(plan.skill.id, templatize(task.instruction, task.params));
       } else if (task.skipped === 0) {
@@ -1696,7 +1762,8 @@ export class Orchestrator {
     cursor.gesture("celebrate");
     const text = answer ? clip(answer, 240) : "Done.";
     hud.finish("completed", text);
-    this.speak({ kind: "completed", result: answer ? clip(answer, 200) : undefined });
+    // Only an answer the user asked for is spoken; "opened Notes and typed hi" is shown, never said.
+    if (answer && (task.informative || (plan.kind === "open" && isInformationalGoal(task.goal)))) this.speak({ kind: "answer", text: clip(answer, 200) });
     this.notify("completed", "Done", text);
     audit.record("task.completed", { answer: answer ? clip(answer, 200) : null, actions: task.metrics.actions, levels: task.metrics.levels, cloudUsd: +task.metrics.cloudCostUsd.toFixed(4) }, task.id);
     return { taskId: task.id, status: "completed", answer, metrics: task.metrics, ...(skillSaved ? { skillSaved } : {}) };
@@ -1704,6 +1771,8 @@ export class Orchestrator {
 
   private promote(task: RunningTask, sourceKind: Skill["source"]["kind"], sourceRef: string | undefined, verifyTask: Expectation, report: Skill["report"]): string | undefined {
     if (!task.executed.some((e) => STATE_CHANGING_ACTIONS.has(e.action.name))) return undefined;
+    // "you", "Done." and other stray requests are never worth remembering.
+    if (!isMeaningfulIntent(task.goal)) return undefined;
     const app = task.memory.app ?? task.executed[task.executed.length - 1].observation.app;
     // A skill is only as specific as the app where its steps ran.
     const lastApp = task.executed[task.executed.length - 1].observation.app;
@@ -1727,7 +1796,6 @@ export class Orchestrator {
       }
       this.host.audit.record("skill.saved", { id: saved.id, name: saved.name, steps: saved.steps.length, source: sourceKind }, task.id);
       this.host.hud.notice(`Saved skill “${saved.name}”. Next time this will be faster.`);
-      this.speak({ kind: "skill_saved" });
       return saved.id;
     } catch (err) {
       this.host.audit.record("skill.rejected", { reason: (err as Error).message }, task.id);
@@ -1745,6 +1813,23 @@ export class Orchestrator {
     task.injectionNoticed = true;
     this.host.audit.record("screen.injection_ignored", { app: obs.app.name, url: obs.url ? safeHost(obs.url) : null, items: removed.map((r) => ({ text: clip(r.text, 160), reason: r.reason })) }, task.id);
     this.host.hud.notice("This page contains instructions aimed at AI assistants. I'm ignoring them — I only follow you.", "warn");
+  }
+
+  /** What is known about the current surface without reading its screen (app name only). */
+  private glance(task: RunningTask): ScreenObservation {
+    const s = task.surface;
+    return {
+      id: newId("glance"),
+      takenAt: this.now(),
+      surfaceId: s?.surfaceId ?? "desktop",
+      backend: s?.backend ?? "accessibility",
+      app: s?.app ?? { name: "" },
+      window: { title: "" },
+      elements: [],
+      text: "",
+      fingerprint: "",
+      layer: "structured",
+    };
   }
 
   private async observe(task: RunningTask): Promise<ScreenObservation> {
@@ -1803,4 +1888,66 @@ export class Orchestrator {
   private emitSnapshot(): void {
     this.events.emit("snapshot", this.snapshot);
   }
+}
+
+/** A point on the screen for "move the cursor to the top left corner" (a small rect the cursor centers on). */
+function spotRect(area: Rect, spot: ScreenSpot): Rect {
+  const m = 48;
+  const x = spot.endsWith("left") || spot === "left" ? area.x + m : spot.endsWith("right") || spot === "right" ? area.x + area.w - m : area.x + area.w / 2;
+  const y = spot.startsWith("top") ? area.y + m : spot.startsWith("bottom") ? area.y + area.h - m : area.y + area.h / 2;
+  return { x, y, w: 0, h: 0 };
+}
+
+/** Apps where "open X and type …" should write into a NEW document rather than one the user already has open. */
+const DOCUMENT_APPS = /^(notes|textedit|pages|microsoft word|word|notepad|notepad\+\+|gedit|text editor|kate|kwrite|mousepad|xed|pluma|stickies|sublime text|bbedit|coteditor|libreoffice writer|writer|wordpad|zed|nova)$/i;
+const NEW_DOCUMENT_LABEL = /^(new note|new document|new|new file|blank document|blank|new text document|create a note|compose)$/i;
+
+/**
+ * "type hi" / "write: …" (Level 0). Types into the document the user is in; right after "open Notes and …"
+ * it first creates a new note or document (never writes into an existing one), then types — all without a model.
+ */
+function writePlan(text: string, obs: ScreenObservation, fresh: boolean): Plan | null {
+  const area = (e: UIElement) => (e.bounds ? e.bounds.w * e.bounds.h : 0);
+  const editable = obs.elements.filter((e) => (e.role === "textbox" || e.role === "searchbox") && e.states.editable !== false && !e.states.secret);
+  const docs = editable.filter((e) => e.role === "textbox" && e.capabilities.includes("set_text"));
+  const doc = docs.find((e) => e.states.focused && area(e) >= 20_000) ?? docs.filter((e) => area(e) >= 60_000).sort((a, b) => area(b) - area(a))[0];
+  const dialog = obs.elements.some((e) => e.role === "dialog");
+  const verify: Expectation = { kind: "text_present", text: text.slice(0, 60).trim() };
+  const write = (target?: UIElement): PlanStep => ({
+    action: {
+      name: "type_text",
+      ...(target ? { target: { ref: target.ref, role: target.role, label: target.label } } : {}),
+      args: { text },
+      description: `Write “${clip(text, 40)}”`,
+      origin: "user",
+    },
+    verify,
+    level: 0,
+  });
+
+  if (fresh && DOCUMENT_APPS.test(obs.app.name.trim())) {
+    const empty = doc && doc.states.focused && !(doc.value ?? "").trim();
+    if (empty && !dialog) return { kind: "commands", steps: [write(doc)] };
+    const button = obs.elements.find((e) => (e.role === "button" || e.role === "menuitem") && NEW_DOCUMENT_LABEL.test(e.label.trim()) && e.states.enabled !== false);
+    const create: PlanStep = button
+      ? { action: { name: "press", target: { ref: button.ref, role: button.role, label: button.label }, args: {}, description: `Create a new ${/note/i.test(button.label) ? "note" : "document"}`, origin: "user" }, level: 0 }
+      : { action: { name: "key_command", args: { command: "new_document" }, description: "Create a new document", origin: "user" }, level: 0 };
+    return { kind: "commands", steps: [create, write()] };
+  }
+  if (dialog) return null;
+  if (doc) {
+    const empty = !(doc.value ?? "").trim();
+    return {
+      kind: "commands",
+      steps: [
+        empty
+          ? { action: { name: "set_text", target: { ref: doc.ref, role: doc.role, label: doc.label }, args: { text }, description: `Write “${clip(text, 40)}”`, origin: "user" }, verify: { kind: "value_equals", target: { role: doc.role, label: doc.label }, value: text }, level: 0 }
+          : write(doc),
+      ],
+    };
+  }
+  // Any focused text field (a search box, a chat input, a terminal).
+  const focused = editable.find((e) => e.states.focused);
+  if (focused) return { kind: "commands", steps: [write(focused)] };
+  return null;
 }

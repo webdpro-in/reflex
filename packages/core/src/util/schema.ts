@@ -112,4 +112,6 @@ export const S = {
     ...(description ? { description } : {}),
   }),
   nullable: (s: JsonSchema): JsonSchema => ({ anyOf: [s, { type: "null" }] }),
+  /** A string capped at `max` characters. */
+  short: (max: number, description?: string): JsonSchema => ({ type: "string", maxLength: max, ...(description ? { description } : {}) }),
 };

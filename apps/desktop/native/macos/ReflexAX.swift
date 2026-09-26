@@ -14,7 +14,7 @@ import ApplicationServices
 import Foundation
 import Vision
 
-let VERSION = "1.1.1"
+let VERSION = "1.2.0"
 
 // MARK: - Output
 
@@ -177,7 +177,12 @@ let containerRoles: Set<String> = ["AXGroup", "AXSplitGroup", "AXLayoutArea", "A
 
 // MARK: - Snapshot
 
+/// A snapshot never holds the helper for long: past this moment the walk stops and returns what it has
+/// (an app that is busy or answers slowly must not freeze Reflex).
+var walkDeadline = Date.distantFuture
+
 struct Walk {
+    var timedOut = false
     var count = 0
     var elements: [[String: Any]] = []
     var text: [String] = []
@@ -196,7 +201,8 @@ func labelOf(_ m: [String: AnyObject]) -> String {
 }
 
 func walk(_ el: AXUIElement, depth: Int, maxDepth: Int, maxNodes: Int, context: String?, path: String, w: inout Walk) {
-    if w.count >= maxNodes || depth > maxDepth { return }
+    if w.count >= maxNodes || depth > maxDepth || w.timedOut { return }
+    if w.count % 20 == 0 && Date() > walkDeadline { w.timedOut = true; return }
     w.count += 1
     let m = multi(el)
     let role = str(m[kAXRoleAttribute as String]) ?? ""
@@ -268,8 +274,18 @@ func walk(_ el: AXUIElement, depth: Int, maxDepth: Int, maxNodes: Int, context: 
     if let mapped = mapped, ["button", "checkbox", "radio", "switch", "textbox", "searchbox", "link", "slider", "text", "image", "menuitem"].contains(mapped), role != "AXLink" {
         return
     }
-    if role == "AXPopUpButton" { return }
-    for child in children(el) {
+    if role == "AXPopUpButton" || role == "AXColumn" { return }  // a column repeats its rows' cells
+    var kids = children(el)
+    if role == "AXTable" || role == "AXOutline" {
+        // Long lists (hundreds of notes, messages, files): the rows on screen are what matter — reading
+        // every row makes big apps slow to observe.
+        let visible = axArray(attr(el, kAXVisibleRowsAttribute as String))
+        if !visible.isEmpty { kids = visible }
+        if kids.count > 40 { kids = Array(kids.prefix(40)) }
+    } else if role == "AXList" && kids.count > 60 {
+        kids = Array(kids.prefix(60))
+    }
+    for child in kids {
         if w.count >= maxNodes { break }
         walk(child, depth: depth + 1, maxDepth: maxDepth, maxNodes: maxNodes, context: ctx, path: childPath, w: &w)
     }
@@ -288,8 +304,10 @@ func focusedWindow(_ app: AXUIElement) -> AXUIElement? {
     return nil
 }
 
-func snapshot(pid: pid_t, maxNodes: Int, maxDepth: Int) -> [String: Any] {
+func snapshot(pid: pid_t, maxNodes: Int, maxDepth: Int, budgetMs: Int = 2500) -> [String: Any] {
     generation += 1
+    walkDeadline = Date().addingTimeInterval(Double(budgetMs) / 1000)
+    defer { walkDeadline = Date.distantFuture }
     let app = appElement(pid)
     // Chromium/Electron apps only build their AX tree when asked.
     AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
@@ -315,7 +333,8 @@ func snapshot(pid: pid_t, maxNodes: Int, maxDepth: Int) -> [String: Any] {
     walk(win, depth: 0, maxDepth: maxDepth, maxNodes: maxNodes, context: nil, path: "window", w: &w)
     result["elements"] = w.elements
     result["text"] = w.text.prefix(120).joined(separator: "\n")
-    result["truncated"] = w.count >= maxNodes
+    result["truncated"] = w.count >= maxNodes || w.timedOut
+    if w.timedOut { result["slow"] = true }
     if let url = w.url { result["url"] = url } else if let url = attr(win, "AXDocument").flatMap(str) { result["url"] = url }
     pruneRegistry()
     return result
@@ -364,6 +383,14 @@ func press(_ el: AXUIElement, variant: String) -> [String: Any] {
     if isSettable(el, kAXSelectedAttribute as String) {
         let e = AXUIElementSetAttributeValue(el, kAXSelectedAttribute as CFString, kCFBooleanTrue)
         return e == .success ? ["ok": true, "detail": "selected"] : ["ok": false, "detail": axErr(e), "failure": failure(e)]
+    }
+    // Text or an image inside a button or link (common on web pages): press the control that contains it.
+    var parent = attr(el, kAXParentAttribute as String)
+    for _ in 0..<3 {
+        guard let p = parent, CFGetTypeID(p) == AXUIElementGetTypeID() else { break }
+        let pe = p as! AXUIElement
+        if actionNames(pe).contains("AXPress") { return perform(pe, "AXPress") }
+        parent = attr(pe, kAXParentAttribute as String)
     }
     return ["ok": false, "detail": "element has no press action", "failure": "unsupported"]
 }
@@ -525,42 +552,75 @@ func postText(_ pid: pid_t, _ text: String) -> Bool {
     return true
 }
 
-/// Bring the app that Reflex is working in to the front — only when the user isn't typing, so Reflex
-/// never steals keystrokes. Returns an error dictionary when it can't.
-func ensureActive(_ pid: pid_t) -> [String: Any]? {
-    guard let app = NSRunningApplication(processIdentifier: pid) else { return ["ok": false, "detail": "app is not running", "failure": "target_changed"] }
-    if app.isActive { return nil }
-    let sinceKey = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
-    if sinceKey < 1.2 { return ["ok": false, "detail": "you're typing", "failure": "needs_user_idle"] }
-    app.activate(options: [])
-    for _ in 0..<100 {
-        if app.isActive { usleep(80_000); return nil }
-        usleep(25_000)
-    }
-    return app.isActive ? nil : ["ok": false, "detail": "\(app.localizedName ?? "the app") didn't come to the front", "failure": "failed"]
+/// AX arrays sometimes arrive as generic CF arrays: keep only real elements.
+func axArray(_ v: AnyObject?) -> [AXUIElement] {
+    guard let arr = v as? [AnyObject] else { return [] }
+    return arr.filter { CFGetTypeID($0) == AXUIElementGetTypeID() }.map { $0 as! AXUIElement }
 }
 
-/// Type text into an app. With a ref, the element is focused first (inside its app only);
-/// without one, the keystrokes go to the app's own focused element.
+let textRoles: Set<String> = ["AXTextArea", "AXTextField", "AXComboBox", "AXSearchField"]
+
+/// Insert text at the caret of a text element through Accessibility: exact, instant, and it works while
+/// the app is in the background (no focus change, no keystrokes). False when the element doesn't support it.
+func insertText(_ el: AXUIElement, _ text: String) -> Bool {
+    if text.contains(where: { controlKeys[$0] != nil }) { return false }
+    let role = str(attr(el, kAXRoleAttribute as String)) ?? ""
+    guard textRoles.contains(role), isSettable(el, kAXSelectedTextAttribute as String) else { return false }
+    let before = str(attr(el, kAXValueAttribute as String))
+    guard AXUIElementSetAttributeValue(el, kAXSelectedTextAttribute as CFString, text as CFString) == .success else { return false }
+    // Some fields accept the call and ignore it: only count it when the value really changed.
+    if let b = before, let after = str(attr(el, kAXValueAttribute as String)) { return after != b }
+    return true
+}
+
+/// Type text into an app. With a ref, that element is the target (focused first, inside its app only);
+/// without one, the app's own focused element is. Text goes in through Accessibility when the element
+/// supports it; otherwise as keystrokes addressed to that app's process only — never global input, and
+/// the app doesn't have to be in front (macOS delivers them to the app's focused element).
 func typeText(pid: pid_t, ref: String?, text: String) -> [String: Any] {
+    guard pid > 0, NSRunningApplication(processIdentifier: pid) != nil else { return ["ok": false, "detail": "app is not running", "failure": "target_changed"] }
+    var target: AXUIElement?
     if let ref = ref, let el = element(for: ref) {
-        let role = str(attr(el, kAXRoleAttribute as String)) ?? ""
-        if role == "AXSecureTextField" { return ["ok": false, "detail": "secret field", "failure": "failed"] }
+        if (str(attr(el, kAXRoleAttribute as String)) ?? "") == "AXSecureTextField" { return ["ok": false, "detail": "secret field", "failure": "failed"] }
         if isSettable(el, kAXFocusedAttribute as String) {
             AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         }
-    } else {
+        target = el
+    } else if let f = attr(appElement(pid), kAXFocusedUIElementAttribute as String), CFGetTypeID(f) == AXUIElementGetTypeID() {
+        let fe = f as! AXUIElement
         // Never type into a password field that happens to be focused.
-        let app = appElement(pid)
-        if let f = attr(app, kAXFocusedUIElementAttribute as String), CFGetTypeID(f) == AXUIElementGetTypeID(),
-           (str(attr(f as! AXUIElement, kAXRoleAttribute as String)) ?? "") == "AXSecureTextField" {
+        if (str(attr(fe, kAXRoleAttribute as String)) ?? "") == "AXSecureTextField" {
             return ["ok": false, "detail": "the focused field is a password field", "failure": "failed"]
         }
+        target = fe
     }
-    guard pid > 0, NSRunningApplication(processIdentifier: pid) != nil else { return ["ok": false, "detail": "app is not running", "failure": "target_changed"] }
-    // Keystrokes are only processed by the active app's key window.
-    if let err = ensureActive(pid) { return err }
+    if let t = target, insertText(t, text) { return ["ok": true, "detail": "inserted \(text.count) characters", "backend": "accessibility"] }
     return postText(pid, text) ? ["ok": true, "detail": "typed \(text.count) characters", "backend": "window_events"] : ["ok": false, "detail": "could not create key events", "failure": "failed"]
+}
+
+/// A new blank document in the app: its own File menu item (New Note, New Document, New…), pressed through
+/// Accessibility, or ⌘N sent to that app only. Works while the app is in the background.
+func newDocument(pid: pid_t) -> [String: Any] {
+    guard pid > 0, NSRunningApplication(processIdentifier: pid) != nil else { return ["ok": false, "detail": "app is not running", "failure": "target_changed"] }
+    let app = appElement(pid)
+    let bar = attr(app, kAXMenuBarAttribute as String)
+    if let b = bar, CFGetTypeID(b) == AXUIElementGetTypeID() {
+        let tops = axArray(attr(b as! AXUIElement, kAXChildrenAttribute as String))
+        // "File" (or the menu right after the app menu in other languages).
+        let file = tops.first { (str(attr($0, kAXTitleAttribute as String)) ?? "") == "File" } ?? (tops.count > 1 ? tops[1] : nil)
+        if let f = file {
+            let items = axArray(attr(f, kAXChildrenAttribute as String)).flatMap { axArray(attr($0, kAXChildrenAttribute as String)) }
+            let title = { (e: AXUIElement) in (str(attr(e, kAXTitleAttribute as String)) ?? "").trimmingCharacters(in: .whitespaces) }
+            let enabled = { (e: AXUIElement) in bool(attr(e, kAXEnabledAttribute as String)) ?? true }
+            for name in ["New Note", "New Document", "New Blank Document", "New Text Document", "New File", "New", "New…"] {
+                if let it = items.first(where: { title($0) == name && enabled($0) }) {
+                    let e = AXUIElementPerformAction(it, kAXPressAction as CFString)
+                    if e == .success { return ["ok": true, "detail": "File › \(name)", "backend": "accessibility"] }
+                }
+            }
+        }
+    }
+    return postKey(pid, 45, flags: .maskCommand) ? ["ok": true, "detail": "sent ⌘N", "backend": "window_events"] : ["ok": false, "detail": "could not create key events", "failure": "failed"]
 }
 
 let namedKeys: [String: CGKeyCode] = [
@@ -585,7 +645,6 @@ func hotkey(pid: pid_t, keys: String) -> [String: Any] {
     }
     guard let code = namedKeys[key] else { return ["ok": false, "detail": "unknown key \(key)", "failure": "unsupported"] }
     guard pid > 0, NSRunningApplication(processIdentifier: pid) != nil else { return ["ok": false, "detail": "app is not running", "failure": "target_changed"] }
-    if let err = ensureActive(pid) { return err }
     return postKey(pid, code, flags: flags) ? ["ok": true, "detail": "sent \(keys)", "backend": "window_events"] : ["ok": false, "detail": "could not create key events", "failure": "failed"]
 }
 
@@ -665,7 +724,7 @@ func handle(_ req: [String: Any]) -> [String: Any] {
         return frontmost()
     case "snapshot":
         guard let pid = req["pid"] as? Int else { return ["ok": false, "detail": "pid required"] }
-        var r = snapshot(pid: pid_t(pid), maxNodes: req["maxNodes"] as? Int ?? 1500, maxDepth: req["maxDepth"] as? Int ?? 40)
+        var r = snapshot(pid: pid_t(pid), maxNodes: req["maxNodes"] as? Int ?? 1500, maxDepth: req["maxDepth"] as? Int ?? 40, budgetMs: req["budgetMs"] as? Int ?? 2500)
         r["ok"] = true
         return r
     case "press", "setValue", "select", "scroll", "key", "action", "describe":
@@ -705,6 +764,9 @@ func handle(_ req: [String: Any]) -> [String: Any] {
     case "hotkey":
         guard let pid = req["pid"] as? Int else { return ["ok": false, "detail": "pid required"] }
         return hotkey(pid: pid_t(pid), keys: req["keys"] as? String ?? "")
+    case "newDocument":
+        guard let pid = req["pid"] as? Int else { return ["ok": false, "detail": "pid required"] }
+        return newDocument(pid: pid_t(pid))
     case "selectedText":
         let sys = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(sys, 0.5)
@@ -742,6 +804,8 @@ func handle(_ req: [String: Any]) -> [String: Any] {
 // MARK: - Main loop
 
 setvbuf(stdout, nil, _IOLBF, 0)
+// No single Accessibility call may block for long, whichever app is slow to answer (default is ~6 s).
+AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 

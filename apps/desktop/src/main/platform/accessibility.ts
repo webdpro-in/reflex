@@ -114,7 +114,8 @@ export class AccessibilityAdapter {
   }
 
   async snapshot(target: { pid: number; hwnd?: number }, maxNodes = 1500): Promise<RawSnapshot> {
-    const r = await this.call<Record<string, unknown>>("snapshot", { pid: target.pid, hwnd: target.hwnd, maxNodes, maxDepth: 40 }, 12000);
+    // The helper stops walking after 2.5 s on its own; 6 s means it's stuck (and gets restarted).
+    const r = await this.call<Record<string, unknown>>("snapshot", { pid: target.pid, hwnd: target.hwnd, maxNodes, maxDepth: 40, budgetMs: 2500 }, 6000);
     if (!r.ok) throw new Error(String(r.detail ?? "snapshot failed"));
     const els = (r.elements as Record<string, unknown>[] | undefined) ?? [];
     const elements: UIElement[] = els.map((e) => {
@@ -199,6 +200,22 @@ export class AccessibilityAdapter {
     }
   }
 
+  /** A new blank document in one app: its File › New menu item, or ⌘N sent to that app only (macOS). */
+  async newDocument(pid: number): Promise<ExecResult> {
+    if (PLATFORM !== "macos") return { ok: false, backend: "accessibility", detail: "creating a document this way isn't supported here yet", failure: "unsupported" };
+    try {
+      const res = await this.call<Record<string, unknown>>("newDocument", { pid }, 4000);
+      return {
+        ok: !!res.ok,
+        backend: res.backend === "window_events" ? "window_events" : "accessibility",
+        detail: String(res.detail ?? ""),
+        ...(res.ok ? {} : { failure: (res.failure as ExecResult["failure"]) ?? "failed" }),
+      };
+    } catch (err) {
+      return { ok: false, backend: "accessibility", detail: (err as Error).message, failure: "failed" };
+    }
+  }
+
   /** A keyboard shortcut delivered to one app (macOS only; e.g. cmd+[ for Back). */
   async hotkey(pid: number, keys: string): Promise<ExecResult> {
     try {
@@ -215,9 +232,13 @@ export class AccessibilityAdapter {
   async trustedCached(): Promise<boolean> {
     if (this.trustCache && Date.now() - this.trustCache.at < (this.trustCache.value ? 30_000 : 1500)) return this.trustCache.value;
     const value = await this.trusted(false);
+    if (value && !this.trustCache?.value) this.onTrusted?.();
     this.trustCache = { at: Date.now(), value };
     return value;
   }
+
+  /** Called when Accessibility is seen working (e.g. to remember which build was allowed). */
+  onTrusted?: () => void;
 
   async selectedText(): Promise<string> {
     try {

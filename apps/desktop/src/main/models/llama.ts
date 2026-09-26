@@ -196,6 +196,7 @@ export function toGbnfSchema(s: JsonSchema): Record<string, unknown> {
   }
   if (s.type) out.type = s.type;
   if (s.description) out.description = s.description;
+  if (s.type === "string" && s.maxLength) out.maxLength = s.maxLength;
   if (s.type === "object" && s.properties) {
     out.properties = Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, toGbnfSchema(v)]));
   }

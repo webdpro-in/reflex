@@ -11,7 +11,7 @@ export interface ChatTurn {
   answer?: string;
   reason?: string;
   app?: string;
-  kind: "ui" | "files";
+  kind: "ui" | "files" | "chat";
   folder?: string;
   at: number;
 }

@@ -1,6 +1,6 @@
 {
   "name": "@reflex/dom-agent",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Shared DOM perception and pointer-free actions for the Reflex browser extension and the in-app practice surface.",

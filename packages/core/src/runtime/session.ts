@@ -17,7 +17,8 @@ export interface Turn {
   app?: string;
   url?: string;
   surface?: SurfaceHint;
-  kind: "ui" | "files";
+  /** "chat" = small talk answered without touching the screen (never repeated or used as context). */
+  kind: "ui" | "files" | "chat";
   /** Folder for file tasks, so "delete them" can follow "find the unnecessary files in Downloads". */
   folder?: string;
   skillId?: string;
@@ -92,12 +93,14 @@ export class SessionContext {
     if (isRepeatRequest(text)) {
       // The last request — retrying a failed one is the most natural reading. A request the user stopped
       // themselves is skipped in favour of the one before it.
-      const turns = this.list();
-      const prev = [...turns].reverse().find((t) => t.status !== "stopped" && t.status !== "paused") ?? this.last();
+      const turns = this.list().filter((t) => t.kind !== "chat");
+      const prev = [...turns].reverse().find((t) => t.status !== "stopped" && t.status !== "paused") ?? turns.at(-1);
       if (prev) return { goal: prev.goal, note: `Repeating: “${clip(prev.goal, 90)}”`, refersTo: prev };
       return { goal: text };
     }
-    const last = this.last();
+    const last = this.list()
+      .filter((t) => t.kind !== "chat")
+      .at(-1);
     if (last?.kind === "files" && last.folder && /^(?:ok(?:ay)?,?\s+)?(?:(?:please\s+)?(?:delete|remove|trash|bin|clean up|get rid of|move)\s+(?:them|those|these|those files|these files|the files|it|all of them)(?:\s+to (?:the )?(?:trash|bin))?)[.!]?$/i.test(text)) {
       return { goal: `Clean up the unnecessary files in ${last.folder}`, note: `Cleaning up the files I found in ${last.folder}.`, refersTo: last };
     }
@@ -107,6 +110,7 @@ export class SessionContext {
   /** Compact conversation summary for model prompts (oldest first). */
   summary(limit = 5): string {
     return this.list()
+      .filter((t) => t.kind !== "chat")
       .slice(-limit)
       .map((t) => {
         const where = t.app ? ` [in ${t.app}${t.url ? ` — ${clip(t.url, 80)}` : ""}]` : "";

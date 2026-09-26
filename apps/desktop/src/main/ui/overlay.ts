@@ -181,6 +181,13 @@ export class OverlayController implements CursorPresenter {
     if (duration > 0) await sleep(Math.min(duration, 150), signal);
   }
 
+  /** Work area of the display the Reflex cursor is on (global coordinates): where "move the cursor to the corner" goes. */
+  screen(): Rect {
+    const p = this.pos ?? this.restPoint();
+    const wa = screen.getDisplayNearestPoint({ x: Math.round(p.x), y: Math.round(p.y) }).workArea;
+    return { x: wa.x, y: wa.y, w: wa.width, h: wa.height };
+  }
+
   highlight(rect: Rect | null): void {
     this.drawnRects = rect ? [rect] : [];
     this.broadcast({ op: "highlight", rect });

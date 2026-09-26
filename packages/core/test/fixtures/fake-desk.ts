@@ -208,14 +208,19 @@ export class FakeCursor implements CursorPresenter {
   states: CursorState[] = [];
   gestures: CursorGesture[] = [];
   moves = 0;
+  lastMove: Rect | null = null;
   setState(s: CursorState) {
     this.states.push(s);
   }
   gesture(g: CursorGesture) {
     this.gestures.push(g);
   }
-  async moveTo() {
+  async moveTo(rect: Rect | null) {
     this.moves++;
+    this.lastMove = rect;
+  }
+  screen(): Rect {
+    return { x: 0, y: 0, w: 1440, h: 900 };
   }
   highlight() {}
   press() {}

@@ -22,6 +22,7 @@ import type { Planner } from "../planning/planner.js";
 import type { DocRetriever } from "../learning/sources.js";
 import type { NotificationRouter } from "../notify/notifications.js";
 import type { FileTools } from "../files/cleanup.js";
+import type { VoiceCommand } from "../planning/rules.js";
 
 /** The surface a task runs on, pinned when the user activates Reflex. */
 export interface SurfaceHint {
@@ -71,6 +72,8 @@ export interface CursorPresenter {
   /** Press visualization synchronized with the actual action. */
   press(): void;
   typing(active: boolean): void;
+  /** The screen area the Reflex cursor moves in (global coordinates), when the host knows it. */
+  screen?(): Rect;
 }
 
 export interface HudPresenter {
@@ -165,5 +168,10 @@ export interface RuntimeHost {
   /** User-mediated permission grant (from an explicit HUD answer). Never called by planning code. */
   grantAppPermission(appKey: string): void;
   onMetrics?(taskId: string, metrics: TaskMetrics & { status: TaskStatus; instruction: string }): void;
+  /**
+   * The user asked to change Reflex's voice ("speak faster", "mute your voice") or to open its settings.
+   * Only reached from the user's own words (Level 0); returns what to reply and whether to say it.
+   */
+  voiceControl?(cmd: VoiceCommand): { reply: string; speak: boolean };
   now?(): number;
 }
