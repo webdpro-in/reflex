@@ -5,8 +5,9 @@
 | What you want to change | Edit this |
 |---|---|
 | Landing page layout and text | `apps/website/src/index.html` |
-| Look and feel (colors, sky, cards, mobile layout) | `apps/website/src/styles.css` |
-| Page behavior (hero demo, grass and flowers, menu, live downloads, “Try Reflex”) | `apps/website/src/app.js` |
+| Look and feel (colors, cards, the moving website showcase, mobile layout) | `apps/website/src/styles.css` |
+| Hero photos (sky at the back, land in front) | `apps/website/src/assets/sky.webp`, `apps/website/src/assets/land.webp` |
+| Page behavior (showcase loop, Reflex bar demo, menu, live downloads, “Try Reflex”) | `apps/website/src/app.js` |
 | Documentation pages (`/docs/...`) | `apps/website/src/docs/*.md` (page template: `apps/website/src/doc.html`) |
 | Logo / favicon | `apps/website/src/logo.svg` |
 | Download list (`/api/releases`) | `apps/website/api/releases.js` |

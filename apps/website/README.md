@@ -38,7 +38,8 @@ Use the A record if you prefer an IPv4 record for the `reflex` subdomain; use th
 
 | Path | |
 |---|---|
-| `src/index.html`, `src/styles.css`, `src/app.js` | Landing page (the sky, clouds, hill, grass and flowers are drawn in CSS/SVG — no images) |
+| `src/index.html`, `src/styles.css`, `src/app.js` | Landing page. Hero layers: sky photo (back) → nine mini websites built in HTML/CSS where Reflex's cursor does a task (middle) → land photo (front) → the Reflex bar |
+| `src/assets/` | `sky.webp`, `land.webp` (the land keeps its transparency) |
 | `src/docs/*.md` | Docs (rendered to `/docs/<name>` at build) |
 | `src/preview-entry.ts` → `src/preview.js` | “Try Reflex”: Reflex's real instruction parser from `packages/core`, bundled for the browser (committed; rebuilt when esbuild is available) |
 | `api/releases.js` | `GET /api/releases` — latest GitHub release, normalized per OS |

@@ -21,7 +21,7 @@
       ]
     },
     {
-      "source": "/(.*)\\.(css|js|svg|png|woff2)",
+      "source": "/(.*)\\.(css|js|svg|png|webp|woff2)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }]
     }
   ]

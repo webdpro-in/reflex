@@ -37,33 +37,14 @@
 
     <!-- ── Hero ── -->
     <div class="stage" id="top">
-      <div class="sky" aria-hidden="true">
-        <div class="cloud c1"></div>
-        <div class="cloud c2"></div>
-        <div class="cloud c3"></div>
-        <div class="cloud c4"></div>
-        <div class="cloud c5"></div>
-        <div class="contrail"></div>
-        <svg class="hills" id="hills" viewBox="0 0 1600 420" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="g-far" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#b8cfd6" />
-              <stop offset="1" stop-color="#d9e6ea" />
-            </linearGradient>
-            <linearGradient id="g-hill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#9fce67" />
-              <stop offset="0.35" stop-color="#77ad45" />
-              <stop offset="1" stop-color="#3f7a2a" />
-            </linearGradient>
-            <filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="3" /></filter>
-          </defs>
-          <path class="far" d="M0 300 C 120 250, 260 262, 380 292 C 470 314, 560 318, 660 330 L 660 420 L 0 420 Z" fill="url(#g-far)" />
-          <path id="hill-path" d="M0 258 C 300 250, 700 214, 1000 170 C 1250 136, 1450 128, 1600 132 L 1600 420 L 0 420 Z" fill="url(#g-hill)" />
-          <g id="blades" class="blades"></g>
-          <g id="flowers"></g>
-          <g id="blades-front" class="blades front" filter="url(#soft)"></g>
-        </svg>
-      </div>
+      <div class="sky" aria-hidden="true"></div>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="rx-cur" viewBox="0 0 32 32">
+          <path d="M6 3.5 L26 16.2 L16.6 17.8 L12.2 27.4 Z" fill="#6c5ce7" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" />
+          <circle cx="12.4" cy="14.6" r="2" fill="#fff" /><circle cx="16.4" cy="16.2" r="2" fill="#fff" />
+          <circle cx="12.9" cy="14.9" r="0.9" fill="#1b1830" /><circle cx="16.9" cy="16.5" r="0.9" fill="#1b1830" />
+        </symbol>
+      </svg>
 
       <header class="top">
         <a class="wordmark" href="/" aria-label="WASPID Reflex home"><b>WASPID</b><span>REFLEX</span></a>
@@ -105,61 +86,99 @@
         </div>
         <p class="hero-fine" id="hero-fine">Free for macOS, Windows and Linux · Local AI included · Works offline</p>
 
-        <div class="device" id="device" role="img" aria-label="Illustration: you type “Open Notes and type a shopping list”, and Reflex's cursor creates a new note and writes it.">
-          <div class="win">
-            <div class="win-top">
-              <span class="lights"><i></i><i></i><i></i></span>
-              <span class="win-title">Notes</span>
-              <span class="win-tools">
-                <span class="tool" id="demo-new" title="New note">
-                  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4zM13 7l4 4" /></svg>
-                </span>
-                <span class="tool"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg></span>
-                <span class="tool"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5" /></svg></span>
-              </span>
-            </div>
-            <div class="win-body">
-              <aside class="notes-side">
-                <p class="side-label">This week</p>
-                <ul id="demo-list">
-                  <li class="sel"><b>Trip to Goa</b><span>Flights on Friday · pack sunscreen</span></li>
-                  <li><b>Team sync</b><span>Launch checklist and owners</span></li>
-                  <li><b>Ideas</b><span>Landing page, new hero art</span></li>
-                  <li><b>Books</b><span>Atomic Habits · Deep Work</span></li>
-                </ul>
-              </aside>
-              <div class="note">
-                <p class="note-date" id="demo-date">Friday, 9:41</p>
-                <h3 id="demo-title">Trip to Goa</h3>
-                <p class="note-body" id="demo-body">Flights on Friday. Pack sunscreen, the blue hat and the charger.</p>
-              </div>
-            </div>
-            <div class="toast" id="demo-toast" aria-hidden="true">
-              <svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7" /></svg>
-              <span id="demo-toast-text">Done in 0.4 s</span>
-            </div>
-          </div>
-          <svg class="rx-cursor" id="rx-cursor" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
-            <path d="M6 3.5 L26 16.2 L16.6 17.8 L12.2 27.4 Z" fill="#6c5ce7" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" />
-            <circle cx="12.4" cy="14.6" r="2" fill="#fff" />
-            <circle cx="16.4" cy="16.2" r="2" fill="#fff" />
-            <circle cx="12.9" cy="14.9" r="0.9" fill="#1b1830" />
-            <circle cx="16.9" cy="16.5" r="0.9" fill="#1b1830" />
-          </svg>
-          <div class="rbar" id="demo-bar" aria-hidden="true">
-            <span class="rbar-wave" id="demo-wave"><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="rbar-text" id="demo-text">Ask anything</span>
-            <span class="rbar-think">
-              <svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></svg>
-              Think
-            </span>
-            <span class="rbar-mic"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></span>
-            <span class="rbar-go" id="demo-go"><svg class="i" viewBox="0 0 24 24"><path d="M6 10v4M9.5 7v10M13 9v6M16.5 5.5v13M20 10v4M2.5 11v2" /></svg></span>
-          </div>
+        <div class="showcase" id="showcase" role="img" aria-label="Illustration: Reflex working on different websites — booking a doctor's appointment, summarizing documentation, teaching how to use a design tool, shopping, finding flights, drafting an email without sending it, writing a note, calculating and making a chart.">
+            <div class="col up"><div class="track">
+              <article class="site" data-k="book" style="--d:-1s">
+                <div class="site-bar"><i></i><i></i><i></i><span>medicare.plus/doctors</span></div>
+                <div class="site-body"><div class="m-nav"><span class="m-logo"><svg class="i" viewBox="0 0 24 24"><path d="M6 3v6a4 4 0 0 0 8 0V3M10 13v2a5 5 0 0 0 10 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span><b>MediCare+</b><span class="grow"></span><span class="lnk">Doctors</span><span class="btn-s blue">Book</span></div>
+                  <p class="kicker">Trusted care</p>
+                  <h4>Modern healthcare for your family</h4>
+                  <div class="m-doc"><span class="av"><svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7" fill="#f3c9a8"/><path d="M13 14c0-6 4-9 8-9s7 3 7 8c-2-3-5-3-8-3s-5 1-7 4z" fill="#5b3b2a"/><path d="M6 40c1-9 7-13 14-13s13 4 14 13z" fill="#fff"/><path d="M17 27l3 6 3-6" fill="#e05a7a"/></svg></span><span class="meta"><b>Dr. Sarah Smith</b><small>Available today · 2:00 PM</small></span><span class="btn-s dark target">Book</span></div></div>
+                <div class="result"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Booked 2:00 PM — after you confirmed</span></div>
+                <svg class="cur" viewBox="0 0 32 32"><use href="#rx-cur" /></svg>
+                <div class="task"><span class="wv"><i></i><i></i><i></i><i></i></span><span>Book Dr. Sarah Smith for 2 PM</span></div>
+              </article><article class="site" data-k="shop" style="--d:-5s">
+                <div class="site-bar"><i></i><i></i><i></i><span>shopkart.in/search</span></div>
+                <div class="site-body"><div class="sh-top"><b>ShopKart</b><span class="sh-search">running shoes</span></div>
+                  <div class="chips"><span class="target">Under ₹3,000</span><span>Men</span><span>4★ &amp; up</span></div>
+                  <div class="products"><div><i class="shoe a"></i><b>₹2,499</b></div><div><i class="shoe b"></i><b>₹2,799</b></div><div><i class="shoe c"></i><b>₹1,999</b></div></div></div>
+                <div class="result"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>12 pairs under ₹3,000 · cheapest ₹1,999</span></div>
+                <svg class="cur" viewBox="0 0 32 32"><use href="#rx-cur" /></svg>
+                <div class="task"><span class="wv"><i></i><i></i><i></i><i></i></span><span>Find running shoes under ₹3,000</span></div>
+              </article><article class="site" data-k="notes" style="--d:-3s">
+                <div class="site-bar"><i></i><i></i><i></i><span>Notes</span></div>
+                <div class="site-body"><div class="n-wrap"><aside><span class="n-new target">✎ New</span><span class="on">Call Mom at 6 pm</span><span>Trip to Goa</span><span>Ideas</span></aside>
+                  <div class="n-main"><small>Just now</small><h4 class="typed">Call Mom at 6 pm</h4></div></div></div>
+                <div class="result"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Done in 0.4 s · nothing said out loud</span></div>
+                <svg class="cur" viewBox="0 0 32 32"><use href="#rx-cur" /></svg>
+                <div class="task"><span class="wv"><i></i><i></i><i></i><i></i></span><span>Open Notes and type: Call Mom at 6 pm</span></div>
+              </article>
+            </div></div>
+            <div class="col down"><div class="track">
+              <article class="site" data-k="docs" style="--d:-6s">
+                <div class="site-bar"><i></i><i></i><i></i><span>docs.nimbus.dev/auth</span></div>
+                <div class="site-body"><div class="d-wrap"><aside><b>Nimbus API</b><span class="on">Getting started</span><span>Authentication</span><span>Rate limits</span><span>Webhooks</span></aside>
+                  <div class="d-main"><h4 class="target">Authentication</h4><i class="ln" style="width:92%"></i><i class="ln" style="width:74%"></i><i class="ln" style="width:84%"></i><i class="code"></i><i class="ln" style="width:66%"></i><i class="ln" style="width:80%"></i><span class="scan"></span></div></div></div>
+                <div class="result"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>OAuth 2.0 tokens · 100 requests/min · webhooks retried 3×</span></div>
+                <svg class="cur" viewBox="0 0 32 32"><use href="#rx-cur" /></svg>
+                <div class="task"><span class="wv"><i></i><i></i><i></i><i></i></span><span>Read the docs and give me a summary</span></div>
+              </article><article class="site" data-k="teach" style="--d:-2s">
+                <div class="site-bar"><i></i><i></i><i></i><span>studio.design/new</span></div>
+                <div class="site-body"><div class="s-wrap"><div class="s-tools"><span class="target">Templates</span><span>Text</span><span>Photos</span><span>Export</span></div>
+                  <div class="s-canvas"><div class="poster"><small>NEW COLLECTION</small><b>Summer<br />Sale</b><em>up to 50% off</em></div></div></div></div>
+                <div class="result"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Step 1 of 3 — pick a template. I'll point at each step.</span></div>
+                <svg class="cur" viewBox="0 0 32 32"><use href="#rx-cur" /></svg>
+                <div class="task"><span class="wv"><i></i><i></i><i></i><i></i></span><span class="tk-teach">Teach</span><span>Show me how to use this tool</span></div>
+              </article><article class="site" data-k="calc" style="--d:-4s">
+                <div class="site-bar"><i></i><i></i><i></i><span>Calculator</span></div>
+                <div class="site-body"><div class="c-display">20,358</div><div class="c-keys"><b>C</b><b>±</b><b>%</b><b class="op">÷</b><b>7</b><b>8</b><b>9</b><b class="op">×</b><b>4</b><b>5</b><b>6</b><b class="op">−</b><b>1</b><b>2</b><b>3</b><b class="op target">=</b></div></div>
+                <div class="result"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>234 × 87 = 20,358 · checked on screen</span></div>
+                <svg class="cur" viewBox="0 0 32 32"><use href="#rx-cur" /></svg>
+                <div class="task"><span class="wv"><i></i><i></i><i></i><i></i></span><span>Calculate 234 × 87</span></div>
+              </article>
+            </div></div>
+            <div class="col up slow"><div class="track">
+              <article class="site" data-k="fly" style="--d:-2.5s">
+                <div class="site-bar"><i></i><i></i><i></i><span>skyfly.in/flights</span></div>
+                <div class="site-body"><div class="f-top"><b>SkyFly</b><span>Flights · Hotels · Trains</span></div>
+                  <div class="f-form"><label>From<b>Bengaluru</b></label><label>To<b>Goa</b></label><label>Date<b>Fri, 3 Oct</b></label></div>
+                  <span class="btn-s blue wide target">Search flights</span></div>
+                <div class="result"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Cheapest: ₹4,180 · 6:05 AM non-stop</span></div>
+                <svg class="cur" viewBox="0 0 32 32"><use href="#rx-cur" /></svg>
+                <div class="task"><span class="wv"><i></i><i></i><i></i><i></i></span><span>Find flights to Goa on Friday</span></div>
+              </article><article class="site" data-k="mail" style="--d:-7s">
+                <div class="site-bar"><i></i><i></i><i></i><span>Mail — New message</span></div>
+                <div class="site-body"><div class="ml-row"><small>To</small>sam@studio.co</div><div class="ml-row"><small>Subject</small>Running late</div>
+                  <p class="ml-body">Hi Sam, I'm running about 15 minutes late — see you soon.</p>
+                  <div class="ml-act"><span class="btn-s blue">Send</span><span class="lnk target">Save draft</span></div></div>
+                <div class="result"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Ready — not sent, as you asked</span></div>
+                <svg class="cur" viewBox="0 0 32 32"><use href="#rx-cur" /></svg>
+                <div class="task"><span class="wv"><i></i><i></i><i></i><i></i></span><span>Reply to Sam I'm late, but don't send it</span></div>
+              </article><article class="site" data-k="sheet" style="--d:-0.5s">
+                <div class="site-bar"><i></i><i></i><i></i><span>Sheets — Sales</span></div>
+                <div class="site-body"><div class="t-top"><b>Sheets</b><span class="btn-s dark target">Insert chart</span></div>
+                  <div class="t-grid"><span>Day</span><span>Sales</span><span>Mon</span><span>₹12k</span><span>Tue</span><span>₹18k</span><span>Wed</span><span>₹9k</span><span>Thu</span><span>₹22k</span></div>
+                  <div class="t-chart"><i style="--h:52%"></i><i style="--h:78%"></i><i style="--h:40%"></i><i style="--h:96%"></i></div></div>
+                <div class="result"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Chart added</span></div>
+                <svg class="cur" viewBox="0 0 32 32"><use href="#rx-cur" /></svg>
+                <div class="task"><span class="wv"><i></i><i></i><i></i><i></i></span><span>Make a chart of this week's sales</span></div>
+              </article>
+            </div></div>
         </div>
       </section>
+      <img class="land" src="/assets/land.webp" alt="" width="2163" height="727" aria-hidden="true" />
+      <div class="rbar" id="demo-bar" aria-hidden="true">
+        <span class="rbar-wave" id="demo-wave"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="rbar-text placeholder" id="demo-text">Ask anything</span>
+        <span class="rbar-think">
+          <svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></svg>
+          Think
+        </span>
+        <span class="rbar-mic"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></span>
+        <span class="rbar-go" id="demo-go"><svg class="i" viewBox="0 0 24 24"><path d="M6 10v4M9.5 7v10M13 9v6M16.5 5.5v13M20 10v4M2.5 11v2" /></svg></span>
+      </div>
     </div>
-    <p class="stage-note">Illustration. In the app, the task bar opens with <kbd>⌥ Space</kbd> on Mac or <kbd>Ctrl Alt Space</kbd> on Windows and Linux.</p>
+    <p class="stage-note">Illustrations of Reflex at work. In the app, the task bar opens with <kbd>⌥ Space</kbd> on Mac or <kbd>Ctrl Alt Space</kbd> on Windows and Linux.</p>
 
     <main>
       <!-- ── About WASPID Reflex ── -->
@@ -505,7 +524,7 @@
 
       <!-- ── Closing call to action ── -->
       <section class="closing">
-        <div class="closing-sky" aria-hidden="true"><div class="cloud c6"></div><div class="cloud c7"></div></div>
+        <div class="closing-sky" aria-hidden="true"></div>
         <div class="wrap center">
           <h2>Give it a task. Watch it work.</h2>
           <p class="lead">Free for macOS, Windows and Linux. Runs on your computer.</p>

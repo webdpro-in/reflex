@@ -11,6 +11,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "docs"), { recursive: true });
 
 for (const f of ["index.html", "styles.css", "app.js", "logo.svg", "robots.txt"]) cpSync(join(src, f), join(out, f));
+cpSync(join(src, "assets"), join(out, "assets"), { recursive: true });
 
 // The "Try Reflex" preview bundles Reflex's real parser from packages/core. When esbuild is available
 // (local dev, CI) it's rebuilt and the committed copy refreshed; hosts that skip `npm install`
