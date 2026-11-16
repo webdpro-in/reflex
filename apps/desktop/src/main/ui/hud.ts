@@ -32,6 +32,8 @@ export class HudController implements HudPresenter {
   private hideTimer?: NodeJS.Timeout;
   private last: Record<string, unknown> = {};
   onPromptChange: (hasConfirm: boolean) => void = () => {};
+  onConfirmation: (request: ConfirmationRequest) => void = () => {};
+  onConfirmationAnswer: (request: ConfirmationRequest, answer: ConfirmationAnswer) => void = () => {};
   /** Display the task bar was opened on (the panel follows it on multi-monitor setups). */
   display: () => Electron.Display = () => screen.getPrimaryDisplay();
   /** The user's chosen panel size and mode (persisted in settings). */
@@ -188,6 +190,7 @@ export class HudController implements HudPresenter {
   }
 
   confirm(req: ConfirmationRequest, signal: AbortSignal): Promise<ConfirmationAnswer> {
+    this.onConfirmation(req);
     return this.waitFor<ConfirmationAnswer>({ kind: "confirm", id: req.id, req } as Pending, signal, "hud:confirm", req);
   }
 
@@ -214,7 +217,9 @@ export class HudController implements HudPresenter {
     if (p.kind === "confirm") {
       const v = value === "allow" || value === "allow_always_app" ? value : "deny";
       // "Always allow" is only meaningful for app permission prompts.
-      p.resolve(v === "allow_always_app" && p.req.kind !== "app_permission" ? "allow" : v);
+      const answer = v === "allow_always_app" && p.req.kind !== "app_permission" ? "allow" : v;
+      p.resolve(answer);
+      this.onConfirmationAnswer(p.req, answer);
     } else if (p.kind === "ask") {
       const r = value as { choice?: unknown; text?: unknown };
       const choice = typeof r?.choice === "string" && p.options.includes(r.choice) ? r.choice : undefined;

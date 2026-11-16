@@ -22,14 +22,20 @@
     "dist:mac": "npm run dist:mac -w @reflex/desktop",
     "dist:win": "npm run dist:win -w @reflex/desktop",
     "dist:linux": "npm run dist:linux -w @reflex/desktop",
-    "website": "npm run dev -w @reflex/website"
+    "website": "npm run dev -w @reflex/website",
+    "control-center": "npm run dev --prefix apps/reflex-ui",
+    "build:control-center": "npm run build --prefix apps/reflex-ui"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "esbuild": "^0.28.2",
     "happy-dom": "^20.14.5",
+    "simple-git": "4.0.2",
     "typescript": "~5.9.3",
     "vitest": "^5.0.2"
+  },
+  "overrides": {
+    "simple-git": "4.0.2"
   },
   "engines": {
     "node": ">=22.12"

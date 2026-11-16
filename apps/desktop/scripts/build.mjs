@@ -1,6 +1,6 @@
 // Builds the Reflex desktop app: main (ESM), preload (CJS), renderers, static assets.
 import { build } from "esbuild";
-import { cpSync, existsSync, mkdirSync, rmSync, readdirSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -13,6 +13,11 @@ const watch = process.argv.includes("--watch");
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
+
+// The same responsive control center ships as the mobile PWA and as a sandboxed
+// Electron renderer. Vite's relative asset base keeps the packaged file:// build valid.
+const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+execFileSync(npmBin, ["run", "build", "--prefix", join(repo, "apps", "reflex-ui")], { stdio: "inherit", env: process.env });
 
 // Shared DOM agent bundle (injected into pages in an isolated world).
 execFileSync(process.execPath, [join(repo, "packages", "dom-agent", "build.mjs")], { stdio: "inherit" });
@@ -59,6 +64,8 @@ for (const name of renderers) {
     if (/\.(html|css)$/.test(f) || f === "worklet.js") cpSync(join(root, "src/renderer", name, f), join(outdir, f));
   }
 }
+cpSync(join(repo, "apps", "reflex-ui", "dist"), join(dist, "renderer", "control-center"), { recursive: true });
+copyFileSync(join(dist, "renderer", "control-center", "live.html"), join(dist, "renderer", "control-center", "index.html"));
 for (const f of ["base.css", "command.css"]) cpSync(join(root, "src/renderer/shared", f), join(dist, "renderer/shared", f));
 
 // On-device speech recognition runtime (no CDN at runtime).

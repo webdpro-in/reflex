@@ -10,6 +10,8 @@ Press **⌥Space** (macOS) or **Ctrl+Alt+Space** (Windows/Linux), type or say wh
 | Browser extension | Chrome / Edge / Brave — precise, pointer-free web actions (`apps/browser-extension`) |
 | Website | reflex.waspid.com — landing page, live downloads, docs; deploys to Vercel (`apps/website`) |
 | Account portal | Accounts and Pro licenses (Node + SQLite) (`apps/web-portal`) |
+| Control center | Responsive React PWA and the desktop dashboard (`apps/reflex-ui`) |
+| Reflex Live data | Supabase Auth, Postgres, Realtime, Storage, and RLS (`supabase`) |
 | Runtime | Agent loop, permission kernel, conversation context, file tasks, skills, model routing (`packages/core`) |
 | Local AI | Qwen3-0.6B (bundled) + Qwen3-4B via llama.cpp (Metal / CUDA / Vulkan / CPU), or Ollama |
 
@@ -34,6 +36,8 @@ npm run fetch-models -w @reflex/desktop   # bundled Qwen3-0.6B + Whisper (offlin
 npm run dev                               # builds and launches Reflex
 ```
 
+For Reflex Live, copy `apps/reflex-ui/.env.example` to `.env.local`, set the Supabase URL and publishable key, then run `npm run control-center`. Never put a database password or service-role key in a browser environment variable. See [Reflex Live setup](docs/REFLEX_LIVE.md).
+
 Reflex appears in the menu bar / system tray and opens onboarding on first run. Grant Accessibility on macOS (System Settings → Privacy & Security → Accessibility → Reflex) so it can work inside other apps.
 
 ## Commands
@@ -46,6 +50,7 @@ Reflex appears in the menu bar / system tray and opens onboarding on first run. 
 | `npm run dist:mac` / `dist:win` / `dist:linux` | Installers into `apps/desktop/release` (each on its own OS; CI builds all) |
 | `node apps/desktop/scripts/e2e.mjs "task"` | Acceptance test against the **installed** app: hands it a task and prints the result |
 | `npm run website` | Builds and previews the website at http://localhost:4321 |
+| `npm run control-center` | Previews the responsive Reflex Live PWA at http://localhost:5173 |
 
 ## Releases and downloads
 
@@ -63,6 +68,8 @@ apps/desktop/native     Swift (macOS AX), PowerShell/.NET (Windows UIA), Python 
 apps/browser-extension  MV3 extension (DOM agent + paired loopback bridge)
 apps/website            reflex.waspid.com (static + one serverless function; Vercel)
 apps/web-portal         Account/licensing portal (Node + SQLite)
+apps/reflex-ui          Shared desktop control center + mobile PWA
+supabase                Reflex Live schema, RLS, Realtime and Storage migration
 packages/core           The Reflex runtime (platform-agnostic, fully tested)
 packages/dom-agent      Shared DOM perception and pointer-free actions
 docs                    Guides, architecture, changelog, spec

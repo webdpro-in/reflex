@@ -12,6 +12,7 @@
 | Logo / favicon | `apps/website/src/logo.svg` |
 | Download list (`/api/releases`) | `apps/website/api/releases.js` |
 | Hosting settings, security headers | `apps/website/vercel.json` |
+| Landing page (`/`) and mobile control center (`/live`) | `apps/reflex-ui/` (built into `public/` by `apps/website/build.mjs`) |
 
 `apps/website/public/` is **generated** by the build — don't edit it (it isn't committed).
 
@@ -28,8 +29,9 @@ npm run website          # from the repo root → http://localhost:4321
 **Option A — Vercel dashboard (auto-deploys on every push):**
 1. vercel.com → **Add New → Project** → import `webdpro-in/reflex`.
 2. **Root Directory: `apps/website`** · Framework preset: **Other** (build, output and headers come from `apps/website/vercel.json`).
-3. Environment variables (optional): `REFLEX_RELEASES_REPO=webdpro-in/reflex` (already the default) and `GITHUB_TOKEN` (read-only, raises GitHub's rate limit for the download list).
-4. Deploy.
+3. Enable **Include source files outside the Root Directory** so the shared `apps/reflex-ui` control center can be built.
+4. Environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for `/live`; optionally `REFLEX_RELEASES_REPO=webdpro-in/reflex` and a read-only `GITHUB_TOKEN` for downloads.
+5. Deploy.
 
 **Option B — command line:**
 ```bash

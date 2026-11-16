@@ -1,6 +1,6 @@
 import type { BrowserWindow, WebContents } from "electron";
 
-export type WindowRole = "overlay" | "hud" | "taskbar" | "settings" | "onboarding" | "voice" | "presence";
+export type WindowRole = "overlay" | "hud" | "taskbar" | "settings" | "onboarding" | "voice" | "presence" | "control-center";
 
 const roles = new Map<number, WindowRole>();
 

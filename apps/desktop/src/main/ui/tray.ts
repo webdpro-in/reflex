@@ -6,6 +6,7 @@ import { PLATFORM } from "../env.js";
 export type PresenceState = "idle" | "working" | "paused" | "waiting";
 
 export interface TrayActions {
+  dashboard(): void;
   ask(): void;
   stop(): void;
   pause(): void;
@@ -34,7 +35,7 @@ export class PresenceTray {
   constructor(private readonly actions: TrayActions, private readonly shortcutLabel: () => string) {
     this.tray = new Tray(icon("idle"));
     this.tray.setToolTip("Reflex");
-    this.tray.on("click", () => this.actions.ask());
+    this.tray.on("click", () => this.actions.dashboard());
     this.tray.on("right-click", () => this.tray.popUpContextMenu(this.menu()));
     if (PLATFORM !== "macos") this.tray.setContextMenu(this.menu());
   }
@@ -42,6 +43,7 @@ export class PresenceTray {
   private menu(): Menu {
     const busy = this.state === "working" || this.state === "waiting";
     return Menu.buildFromTemplate([
+      { label: "Open Control Center", click: () => this.actions.dashboard() },
       { label: "Ask Reflex…", accelerator: this.shortcutLabel(), registerAccelerator: false, click: () => this.actions.ask() },
       { type: "separator" },
       { label: "Pause", enabled: busy, click: () => this.actions.pause() },

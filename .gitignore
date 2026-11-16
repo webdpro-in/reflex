@@ -16,3 +16,8 @@ apps/desktop/resources/models/
 apps/website/public/
 apps/website/node_modules/
 .vercel/
+.env
+.env.*
+!.env.example
+apps/reflex-ui/.env.local
+apps/reflex-ui/assets/

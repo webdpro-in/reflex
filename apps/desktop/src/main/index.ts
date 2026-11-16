@@ -36,7 +36,7 @@ if (!app.requestSingleInstanceLock()) {
       void reflex.submitTask(task, "text", { mode: argv.includes("--teach") ? "teach" : "fast", think: argv.includes("--think") });
       return;
     }
-    reflex?.openSettings();
+    reflex?.openControlCenter();
   });
 
   // Reflex lives in the menu bar / tray: closing windows never quits it.

@@ -79,3 +79,20 @@ The task bar is a panel at the bottom-center of the display under the pointer, a
 ## Portal (apps/web-portal)
 
 Node HTTP + built-in SQLite, no framework. Tables: `users`, `sessions`, `device_codes`, `devices`, `waitlist` — deliberately nothing for screen, task or skill data. Licenses are Ed25519-signed JSON claims verified offline by the desktop app; refresh re-checks the signature and that the device is still linked.
+
+## Reflex Live control plane
+
+`apps/reflex-ui` is built twice: into the public website at `/live` as a mobile-installable PWA, and into `apps/desktop/dist/renderer/control-center` as a sandboxed Electron window. Both use the same Supabase client and authenticated RLS contract.
+
+The Electron main process owns `LiveSync`. After the user signs in, the renderer hands the session to main through role-scoped IPC. The refresh token is stored with Electron `safeStorage`; it is never written to settings or returned to another renderer. `LiveSync` then:
+
+- registers the desktop and the Reflex adapter;
+- mirrors real orchestrator snapshots, results, approval requests, and redacted audit events;
+- sends a heartbeat every 15 seconds and reports suspend/resume explicitly;
+- consumes durable mobile prompt/control commands and approval decisions;
+- persists failed event writes to `live-queue.json` and reconciles them after reconnect;
+- uploads one replace-in-place JPEG only while the user has enabled screen sharing from the desktop.
+
+The cloud database is defined in `supabase/migrations`. All user tables have RLS and explicit authenticated-role grants. Realtime covers compact control-plane tables only. Screen frames live in a private Storage bucket whose first path segment must equal `auth.uid()`.
+
+A stale heartbeat is rendered as offline, and a local task whose desktop is offline is rendered as “waiting for laptop.” No component claims that a sleeping laptop continues local execution. Independent continuation requires a separately deployed isolated worker and an explicit task handoff.

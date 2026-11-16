@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { renderMarkdown } from "./markdown.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -13,6 +14,18 @@ mkdirSync(join(out, "docs"), { recursive: true });
 
 for (const f of ["index.html", "styles.css", "app.js", "logo.svg", "robots.txt"]) cpSync(join(src, f), join(out, f));
 cpSync(join(src, "assets"), join(out, "assets"), { recursive: true });
+
+// apps/reflex-ui is the site's main UI: its landing page is served at / and the authenticated
+// control center at /live (cleanUrls serves live.html there). The same UI is bundled into Electron,
+// so phone and desktop use the same tested UI and Supabase contract. Docs pages keep the classic styles.
+const reflexUi = join(root, "..", "reflex-ui");
+if (existsSync(join(reflexUi, "package.json"))) {
+  const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+  execFileSync(npmBin, ["run", "build", "--prefix", reflexUi], { stdio: "inherit", env: process.env });
+  cpSync(join(reflexUi, "dist"), out, { recursive: true, filter: (f) => !f.endsWith(".map") });
+} else {
+  console.log("apps/reflex-ui not here: serving the classic landing page");
+}
 
 // The "Try Reflex" preview bundles Reflex's real parser from packages/core. When esbuild is available
 // (local dev, CI) it's rebuilt and the committed copy refreshed; hosts that skip `npm install`
@@ -62,6 +75,6 @@ for (const [slug, title] of DOCS) {
   const html = template.replaceAll("{{title}}", title).replace("{{nav}}", nav).replace("{{body}}", renderMarkdown(md));
   writeFileSync(join(out, "docs", `${slug}.html`), stamp(html));
 }
-const sitemap = ["", ...DOCS.map(([s]) => `docs/${s}`)].map((p) => `<url><loc>https://reflex.waspid.com/${p}</loc></url>`).join("");
+const sitemap = ["", "live", ...DOCS.map(([s]) => `docs/${s}`)].map((p) => `<url><loc>https://reflex.waspid.com/${p}</loc></url>`).join("");
 writeFileSync(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${sitemap}</urlset>`);
 console.log(`website → ${out} (${readdirSync(out).length} files, ${DOCS.length} docs)`);

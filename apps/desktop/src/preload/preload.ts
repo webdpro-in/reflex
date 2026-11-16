@@ -27,6 +27,16 @@ const INVOKE: Record<string, string[]> = {
     "models:download", "models:cancel", "voice:voices", "voice:preview", "permissions:status", "permissions:request", "onboarding:complete",
     "account:dev-plan", "account:link", "shortcut:check", "models:import", "diagnostics:status",
   ],
+  "control-center": [
+    ...COMMON,
+    "live:set-session",
+    "live:sign-out",
+    "live:status",
+    "live:set-screen-sharing",
+    "task:start",
+    "task:control",
+    "app:open-settings",
+  ],
 };
 const SEND: Record<string, string[]> = { voice: ["voice:event"] };
 

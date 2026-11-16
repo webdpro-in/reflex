@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification, nativeTheme, shell, systemPreferences, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, nativeTheme, powerMonitor, shell, systemPreferences, type IpcMainInvokeEvent } from "electron";
 import { writeFileSync } from "node:fs";
 import { totalmem } from "node:os";
 import { join } from "node:path";
@@ -57,6 +57,7 @@ import { DesktopFiles } from "./files.js";
 import { ChatStore } from "./chats.js";
 import { rememberAccessibilityTrusted, repairAccessibilityAfterUpdate } from "./platform/permission-repair.js";
 import { collectDiagnostics, runLocalAiTest } from "./diagnostics.js";
+import { LiveSync, type LiveSession } from "./live/sync.js";
 
 type Handler = (payload: any, e: IpcMainInvokeEvent) => unknown;
 
@@ -97,9 +98,11 @@ export class ReflexApp {
   tray!: PresenceTray;
   readonly floating = new FloatingPresence((x, y) => this.settings.update({ presence: { x, y } }));
   orchestrator!: Orchestrator;
+  live!: LiveSync;
   /** The production planner (ModelRouter → Qwen3 / cloud); also used by Diagnostics' AI test. */
   planner!: Planner;
   private settingsWin: BrowserWindow | null = null;
+  private controlCenterWin: BrowserWindow | null = null;
   private onboardingWin: BrowserWindow | null = null;
   private activationLatencies: number[] = [];
   private stopLatencies: number[] = [];
@@ -195,11 +198,28 @@ export class ReflexApp {
     this.orchestrator.events.on("snapshot", (s) => this.onSnapshot(s));
     this.orchestrator.events.on("result", (r) => this.onResult(r));
 
+    this.live = new LiveSync(this.secrets, join(this.p.data, "live-queue.json"), {
+      submitPrompt: (prompt, mode, think) => this.submitTask(prompt, "text", { mode, think }),
+      control: async (command) => {
+        if (command === "resume") await this.resumeTask();
+        else this.control(command, "remote");
+      },
+      answerApproval: (requestId, answer) => this.hud.currentConfirmation?.id === requestId && this.hud.reply(requestId, answer),
+      snapshot: () => this.orchestrator.snapshot,
+    });
+    this.live.onStatus = (status) => {
+      this.controlCenterWin?.webContents.send("live:status", status);
+    };
+    this.hud.onConfirmation = (request) => void this.live.syncApproval(request);
+    this.hud.onConfirmationAnswer = (request, answer) => void this.live.syncApprovalAnswer(request.id, answer);
+    this.audit.onRecord((entry) => void this.live.syncAudit(entry));
+
     this.overlay.init();
     await this.practice.start();
     await this.bridge.start();
     this.tray = new PresenceTray(
       {
+        dashboard: () => this.openControlCenter(),
         ask: () => void this.activate("presence_button"),
         stop: () => this.control("stop", "tray"),
         pause: () => this.control("pause", "tray"),
@@ -244,6 +264,11 @@ export class ReflexApp {
       if (this.lastFront) void this.ax.restoreFocus(this.lastFront);
     };
     this.registerIpc();
+    powerMonitor.on("suspend", () => void this.live.markSleeping(true));
+    powerMonitor.on("resume", () => void this.live.markSleeping(false));
+    powerMonitor.on("lock-screen", () => void this.live.markSleeping(true));
+    powerMonitor.on("unlock-screen", () => void this.live.markSleeping(false));
+    void this.live.start();
     void this.taskbar.prewarm();
     if (!IS_DEV) app.setLoginItemSettings({ openAtLogin: this.settings.get().launchAtLogin });
     void this.license.refresh();
@@ -266,6 +291,7 @@ export class ReflexApp {
 
     if (DEMO_MODE) return;
     if (!this.settings.get().onboarding.completed) this.openOnboarding();
+    else this.openControlCenter();
   }
 
   private applyShortcuts(): void {
@@ -523,6 +549,7 @@ export class ReflexApp {
     this.tray?.setState(state);
     this.floating.setState(state);
     this.broadcast("state", { snapshot: s });
+    if (s && this.live) void this.live.syncSnapshot({ ...s, instruction: redactSecrets(s.instruction), ...(s.step ? { step: redactSecrets(s.step) } : {}) });
   }
 
   /** Send the chat list and the current conversation to the reply panel. */
@@ -553,6 +580,7 @@ export class ReflexApp {
       }, r.status === "completed" ? 2400 : 4000);
     }
     this.broadcast("task:result", { status: r.status, answer: r.answer, reason: r.reason, skillSaved: r.skillSaved });
+    if (this.live) void this.live.syncResult({ ...r, ...(r.answer ? { answer: redactSecrets(r.answer) } : {}), ...(r.reason ? { reason: redactSecrets(r.reason) } : {}) });
   }
 
   // ───────────────────────────── Voice ─────────────────────────────
@@ -627,6 +655,25 @@ export class ReflexApp {
 
   // ───────────────────────────── Windows ─────────────────────────────
 
+  openControlCenter(): void {
+    if (this.controlCenterWin && !this.controlCenterWin.isDestroyed()) {
+      this.controlCenterWin.show();
+      this.controlCenterWin.focus();
+      return;
+    }
+    this.controlCenterWin = createReflexWindow("control-center", {
+      width: 1280,
+      height: 820,
+      minWidth: 860,
+      minHeight: 600,
+      title: "Reflex Control Center",
+      backgroundColor: "#07111b",
+      ...(PLATFORM === "macos" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 18 } } : { autoHideMenuBar: true }),
+    });
+    this.controlCenterWin.once("ready-to-show", () => this.controlCenterWin?.show());
+    this.controlCenterWin.on("closed", () => (this.controlCenterWin = null));
+  }
+
   openSettings(tab?: string): void {
     if (this.settingsWin && !this.settingsWin.isDestroyed()) {
       this.settingsWin.show();
@@ -673,7 +720,7 @@ export class ReflexApp {
   }
 
   private broadcast(channel: string, payload: unknown): void {
-    for (const w of [this.settingsWin, this.onboardingWin]) if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
+    for (const w of [this.settingsWin, this.onboardingWin, this.controlCenterWin]) if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
   }
 
   private broadcastState(): void {
@@ -738,7 +785,7 @@ export class ReflexApp {
         return fn(payload, e);
       });
     const ui: WindowRole[] = ["settings", "onboarding"];
-    const all: WindowRole[] = ["settings", "onboarding", "hud", "taskbar", "overlay", "voice", "presence"];
+    const all: WindowRole[] = ["settings", "onboarding", "hud", "taskbar", "overlay", "voice", "presence", "control-center"];
 
     handle("app:state", all, () => this.publicState());
     handle("settings:get", [...ui, "taskbar", "hud", "presence"], () => this.settings.get());
@@ -753,8 +800,18 @@ export class ReflexApp {
       return next;
     });
 
+    // Reflex Live session secrets are accepted only from the sandboxed control center and
+    // persisted through OS keychain-backed storage in the main process.
+    handle("live:set-session", ["control-center"], (session: LiveSession) => this.live.setSession(session));
+    handle("live:sign-out", ["control-center"], async () => {
+      await this.live.signOut();
+      return true;
+    });
+    handle("live:status", ["control-center"], () => this.live.status());
+    handle("live:set-screen-sharing", ["control-center"], (p: { enabled: boolean }) => this.live.setScreenSharing(!!p?.enabled));
+
     // Task bar
-    handle("task:start", ["taskbar", ...ui], async (p: { text: string; mode?: string; think?: boolean }) => {
+    handle("task:start", ["taskbar", "control-center", ...ui], async (p: { text: string; mode?: string; think?: boolean }) => {
       const text = String(p?.text ?? "").slice(0, 4000);
       if (!this.taskbar.pinned) this.taskbar.hide(true);
       void this.submitTask(text, "text", { ...(p?.mode === "teach" || p?.mode === "fast" ? { mode: p.mode } : {}), ...(typeof p?.think === "boolean" ? { think: p.think } : {}) });
@@ -785,7 +842,7 @@ export class ReflexApp {
       }
       return this.startConversation(this.taskOptions({ ...(p.mode === "teach" || p.mode === "fast" ? { mode: p.mode } : {}), ...(typeof p.think === "boolean" ? { think: p.think } : {}) }));
     });
-    handle("task:control", ["taskbar", "hud", ...ui], (p: { cmd: string }) => {
+    handle("task:control", ["taskbar", "hud", "control-center", ...ui], (p: { cmd: string }) => {
       if (p.cmd === "stop" || p.cmd === "pause") this.control(p.cmd, "button");
       else if (p.cmd === "resume") void this.resumeTask();
       return true;
@@ -852,7 +909,7 @@ export class ReflexApp {
     });
 
     // Common navigation
-    handle("app:open-settings", ["taskbar", "hud", "onboarding"], (p: { tab?: string }) => {
+    handle("app:open-settings", ["taskbar", "hud", "onboarding", "control-center"], (p: { tab?: string }) => {
       this.taskbar.hide(false);
       this.openSettings(p?.tab);
       return true;
@@ -963,6 +1020,7 @@ export class ReflexApp {
     handle("onboarding:complete", ["onboarding"], () => {
       this.settings.update({ onboarding: { completed: true } });
       this.onboardingWin?.close();
+      this.openControlCenter();
       return true;
     });
     handle("shortcut:check", ui, (p: { accelerator: string }) => {
@@ -1000,6 +1058,7 @@ export class ReflexApp {
   }
 
   async shutdown(): Promise<void> {
+    await this.live?.shutdown();
     this.shortcuts.dispose();
     this.tts.dispose();
     this.stt.dispose();
