@@ -1,3 +1,4 @@
 node_modules
-public
+# only the website build output, not apps/reflex-ui/public (videos, images, sw.js)
+/public
 .env*
