@@ -94,17 +94,28 @@ const work = [
 function App() {
   const [ready, setReady] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const handleBooking = (event) => {
+  const [sending, setSending] = useState(false);
+  const [formError, setFormError] = useState('');
+  const handleBooking = async (event) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const details = [
-      `Name: ${data.get('name') || 'Not provided'}`,
-      `Work email: ${data.get('email') || 'Not provided'}`,
-      `Primary computer: ${data.get('platform') || 'Not provided'}`,
-    ].join('\n');
-    const mailto = `mailto:prashad@waspid.com?subject=${encodeURIComponent('Reflex early access pre-booking')}&body=${encodeURIComponent(`Hello WASPID,\n\nI would like early access to Reflex.\n\n${details}\n\nThanks!`)}`;
-    window.location.href = mailto;
-    setSubmitted(true);
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    data.set('access_key', '7f38dae8-b6e5-4571-949b-586e53587c78');
+    data.set('subject', 'Reflex early access pre-booking');
+    data.set('from_name', 'Reflex website');
+    setSending(true);
+    setFormError('');
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { Accept: 'application/json' }, body: data });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.message || 'Request failed');
+      form.reset();
+      setSubmitted(true);
+    } catch {
+      setFormError('Could not send your request. Please try again in a moment.');
+    } finally {
+      setSending(false);
+    }
   };
   return <div className={ready ? 'app is-ready' : 'app'}>
     <ReflexCursor ready={ready} onReady={() => setReady(true)} />
@@ -118,7 +129,7 @@ function App() {
 
       <section className="video-story section-shell"><div className="section-heading"><div><span>03 · IN ACTION</span><h2>Not an answer.<br/>A finished result.</h2></div><p>Watch Reflex understand a goal, operate the interface, inspect what changed, and keep going without handing the work back to you.</p></div><div className="device-frame"><div className="device-top"><Traffic/><span>reflex / active session</span><i>● working</i></div><video autoPlay muted loop playsInline src={`${A}reflex-hero.mp4`} /></div><div className="proof-row"><span><b>Sees</b> the live interface</span><span><b>Acts</b> across applications</span><span><b>Checks</b> its own output</span></div></section>
 
-      <section id="access" className="closing-section"><div className="booking-glow glow-one"/><div className="booking-glow glow-two"/><div className="booking-shell"><div className="booking-copy"><div className="url-badge"><i/> PRIVATE PRE-BOOKING</div><h2>Be first in line<br/>for Reflex.</h2><p>Reserve your place for early access. We’ll send launch details and invite you when your device is supported.</p><div className="booking-trust"><span>01 <b>No payment today</b></span><span>02 <b>Priority onboarding</b></span><span>03 <b>Cancel anytime</b></span></div></div><form className="prebooking-form" onSubmit={handleBooking}><div className="form-kicker"><span>EARLY ACCESS REQUEST</span><i>Limited preview</i></div><label><span>Your name</span><input name="name" type="text" placeholder="Alex Morgan" autoComplete="name" required/></label><label><span>Work email</span><input name="email" type="email" placeholder="alex@company.com" autoComplete="email" required/></label><label><span>Primary computer</span><select name="platform" defaultValue="" required><option value="" disabled>Select your platform</option><option>macOS</option><option>Windows</option><option>Linux</option></select></label><button type="submit">Send request <span>→</span></button><small>By sending, you agree to receive product updates from WASPID.</small></form></div><div className="booking-foot"><span>Built by WASPID</span><span>Local-first AI</span><span>Your work stays yours</span></div></section>
+      <section id="access" className="closing-section"><div className="booking-glow glow-one"/><div className="booking-glow glow-two"/><div className="booking-shell"><div className="booking-copy"><div className="url-badge"><i/> PRIVATE PRE-BOOKING</div><h2>Be first in line<br/>for Reflex.</h2><p>Reserve your place for early access. We’ll send launch details and invite you when your device is supported.</p><div className="booking-trust"><span>01 <b>No payment today</b></span><span>02 <b>Priority onboarding</b></span><span>03 <b>Cancel anytime</b></span></div></div><form className="prebooking-form" onSubmit={handleBooking}><div className="form-kicker"><span>EARLY ACCESS REQUEST</span><i>Limited preview</i></div><label><span>Your name</span><input name="name" type="text" placeholder="Alex Morgan" autoComplete="name" required/></label><label><span>Work email</span><input name="email" type="email" placeholder="alex@company.com" autoComplete="email" required/></label><label><span>Primary computer</span><select name="platform" defaultValue="" required><option value="" disabled>Select your platform</option><option>macOS</option><option>Windows</option><option>Linux</option></select></label><label><span>Message</span><textarea name="message" rows="3" placeholder="What would you like Reflex to do for you?" required/></label><input type="checkbox" name="botcheck" className="hp-field" tabIndex={-1} autoComplete="off" aria-hidden="true"/><button type="submit" disabled={sending}>{sending ? 'Sending…' : <>Send request <span>→</span></>}</button>{formError && <p className="form-error" role="alert">{formError}</p>}<small>By sending, you agree to receive product updates from WASPID.</small></form></div><div className="booking-foot"><span>Built by WASPID</span><span>Local-first AI</span><span>Your work stays yours</span></div></section>
     </main>
     <footer><b>REFLEX</b><span>© 2026 WASPID AI</span><a href="#top">Back to top ↑</a></footer>
     {submitted && <SuccessModal onClose={() => setSubmitted(false)} />}

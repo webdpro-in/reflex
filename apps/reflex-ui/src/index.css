@@ -116,3 +116,8 @@
 @keyframes cursorArrival{0%{transform:translate3d(calc(50vw - 90px),-150px,0) scale(.22) rotate(0);opacity:0}7%{transform:translate3d(calc(50vw - 90px),2vh,0) scale(.62) rotate(0);opacity:1}26%{transform:translate3d(calc(13vw - 90px),calc(46vh - 90px),0) scale(2.35) rotate(0);opacity:1}48%{transform:translate3d(calc(87vw - 90px),calc(46vh - 90px),0) scale(2.35) rotate(0);opacity:1}66%,78%{transform:translate3d(calc(50vw - 90px),calc(50vh - 90px),0) scale(3.25) rotate(0);opacity:1}100%{transform:translate3d(var(--settle-x),var(--settle-y),0) scale(.34) rotate(0);opacity:1}}
 @keyframes introTourBlink{0%,67%,71%,74%,78%,100%{transform:scaleY(1)}69%,76%{transform:scaleY(.045)}}
 @media(prefers-reduced-motion:reduce){.reflex-character.is-entering{animation:none!important;transform:translate3d(var(--settle-x),var(--settle-y),0) scale(.34);opacity:1}.reflex-character.is-entering .cursor-blink{animation:none!important}}
+.prebooking-form textarea{display:block;width:100%;min-height:92px;margin:0;padding:14px 16px;border:1px solid rgba(255,255,255,.96);border-radius:15px;outline:0;resize:vertical;background:linear-gradient(135deg,rgba(255,255,255,.84),rgba(244,252,255,.52));box-shadow:0 10px 26px rgba(40,91,126,.08),inset 0 1px rgba(255,255,255,1);color:#182536;font:13px/1.5 Inter,sans-serif;transition:border-color .25s,box-shadow .25s,background .25s}
+.prebooking-form textarea:focus{border-color:rgba(54,116,238,.55);background:rgba(255,255,255,.82);box-shadow:0 0 0 4px rgba(67,127,242,.1),inset 0 1px #fff}
+.prebooking-form .hp-field{display:none}
+.prebooking-form button:disabled{opacity:.7;cursor:wait;transform:none}
+.prebooking-form .form-error{margin:12px 4px 0;color:#c2364b;font-size:12px;font-weight:600}
