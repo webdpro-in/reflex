@@ -1,7 +1,7 @@
 {
   "name": "@reflex/desktop",
   "productName": "Reflex",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "private": true,
   "license": "MIT",
   "description": "WASPID Reflex \u2014 an AI that can see, understand and act on your computer.",

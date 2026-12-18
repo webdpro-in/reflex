@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2 — December 2026
+
+- **macOS installers build again.** The release now runs on the macOS 15 build machine; the macOS 14 image is no longer offered.
+- The browser extension is attached to the release even if one platform's build fails.
+
 ## 1.3.1 — December 2026
 
 - **One-click download for your computer.** The website detects macOS (Apple Silicon or Intel), Windows or Linux and downloads the matching installer. A new Download section lists every format: `.dmg`, `.exe`, `.msi`, `.AppImage`, `.deb` and `.rpm`, with sizes.
