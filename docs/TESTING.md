@@ -6,7 +6,7 @@ Everything below runs on your machine. Commands run from the repository root unl
 
 ```bash
 npm install
-npm test            # core runtime, DOM agent, web portal (+ real Qwen3 tests if the models are installed)
+npm test            # core runtime, DOM agent, desktop (+ real local-model tests if the models are installed)
 npm run typecheck   # all packages
 npm run bench       # benchmark suite (§37 of the spec)
 ```
@@ -20,7 +20,6 @@ What the tests cover:
 | `packages/core/test/policy.test.ts` | Risk classification, permission kernel, one-time confirmations, audit hash chain, budgets, settings sanitization |
 | `packages/core/test/learning.test.ts` / `planning.test.ts` | Docs parsing, injection detection, Level 0 rules, targeting, skills, router, schemas, voice policy |
 | `packages/dom-agent/test` | DOM perception and pointer-free actions (secrets never read) |
-| `apps/web-portal/test` | Portal pages, CSRF, accounts, device linking, licenses |
 | `apps/desktop/test/local-models.test.ts` | **Real Qwen3-0.6B / 4B** through the planner (skipped if models aren't installed) |
 | `apps/desktop/test/agent-real-models.test.ts` | **Real models on real-app screens**: intent, Calculator, context (“the official website”), file panels, prompt injection, “don't send it”, ambiguity, Think mode, cancellation — and the **full agent loop with Qwen3-4B deciding every step** |
 
@@ -110,15 +109,9 @@ Runs the same scenario without auto-confirming: when Reflex asks before Submit, 
 | Benchmarks | Settings → Diagnostics → Run benchmarks | Table with p50/p95/p99 and pass marks |
 | Audit | Settings → Privacy & audit → Verify | "✓ N entries verified" |
 
-## 5. Web portal and account linking
+## 5. Cloud API (optional)
 
-```bash
-npm run portal    # http://localhost:8787, development billing
-```
-
-1. Create an account at http://localhost:8787/signup, then Account → **Activate Pro (development server)**.
-2. Start Reflex against the local portal: `REFLEX_PORTAL_URL=http://localhost:8787 npm run dev`
-3. Settings → Plan & account → **Link account** → confirm the code in the browser. Reflex switches to Pro within seconds.
+Settings → AI models → Cloud API: pick **Chat completions**, enter your provider's endpoint URL (ending before `/chat/completions`), the model name and your key, then **Test**. Expect “<model> answered in N ms”.
 
 ## 6. Browser extension
 

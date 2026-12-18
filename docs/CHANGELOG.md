@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.3.0 — December 2026
+
+Reflex is now free and open source.
+
+### Free for everyone
+- **Open source under the MIT license.** The code is at https://github.com/webdpro-in/reflex.
+- **Everything is free.** No plans, no paywalls and no account. Licenses and account linking are gone.
+- **Local models are a free download.** Reflex Fast ships with the app; Reflex Reason is a free one-time download.
+
+### Any AI API
+- **Cloud API works with any provider (optional).** Settings → AI models → Cloud API: enter an endpoint URL, a model name and your own key. Reflex supports the common chat-completions format and the Messages format. Keys of any format are stored encrypted in your OS keychain.
+
+### New design
+- **Settings:** a quiet glass look with an icon sidebar, section cards, status pills, a light/dark switch and a version card. In narrow windows the sidebar becomes a drawer.
+- **New "Open source" page** replaces Plan & account, with links to the source, issues and downloads.
+- **The task bar and the reply panel are white** instead of dark.
+- **Reflex's own names in the app:** the local models are called Reflex Fast and Reflex Reason, and the app no longer names other products.
+
+### Website and control center
+- **One web UI.** reflex.waspid.com serves the landing page at / and the control center at /live; the old duplicate landing page is removed.
+- **No sign-up:** the control center opens straight away on sample data. Syncing your own devices is optional.
+- **Light glass look on the control center**, with larger text and a menu drawer on phones.
+- **Lighter desktop installer:** it now ships only the control center, not the website's videos.
+
 ## 1.2.1 — September 2026
 
 Fixes found in a real voice session.

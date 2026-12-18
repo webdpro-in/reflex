@@ -2,7 +2,7 @@
   "name": "reflex",
   "private": true,
   "license": "MIT",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "WASPID Reflex \u2014 a local-first AI worker with its own cursor, its own voice, and a memory for how software works.",
   "type": "module",
   "workspaces": [
@@ -10,15 +10,13 @@
     "packages/dom-agent",
     "apps/desktop",
     "apps/browser-extension",
-    "apps/web-portal",
     "apps/website"
   ],
   "scripts": {
     "build": "npm run build -w @reflex/dom-agent && npm run build -w @reflex/desktop && npm run build -w @reflex/browser-extension && npm run build -w @reflex/website",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/dom-agent --noEmit && tsc -p apps/desktop --noEmit && tsc -p apps/browser-extension --noEmit && tsc -p apps/web-portal --noEmit",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/dom-agent --noEmit && tsc -p apps/desktop --noEmit && tsc -p apps/browser-extension --noEmit",
     "test": "vitest run",
     "dev": "npm run dev -w @reflex/desktop",
-    "portal": "npm run start -w @reflex/web-portal",
     "bench": "node benchmarks/run.mjs",
     "dist:mac": "npm run dist:mac -w @reflex/desktop",
     "dist:win": "npm run dist:win -w @reflex/desktop",

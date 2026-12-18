@@ -6,7 +6,6 @@ out/
 .DS_Store
 coverage/
 apps/desktop/native/bin/
-apps/web-portal/data/
 apps/browser-extension/dist/
 benchmarks/results/
 *.tsbuildinfo

@@ -5,7 +5,6 @@ interface PublicState {
   version: string;
   platform: string;
   dev: boolean;
-  account: { signedIn: boolean; email?: string; plan: "free" | "pro"; source: string; linking?: { userCode: string; verifyUrl: string }; error?: string; expiresAt?: number };
   entitlements: {
     plan: "free" | "pro";
     voiceInput: boolean;

@@ -16,7 +16,7 @@
 
 `apps/website/public/` is **generated** by the build — don't edit it (it isn't committed).
 
-> Not the website: `apps/desktop/src/renderer/` is the UI **inside the Reflex app** (task bar, reply panel, settings). `apps/web-portal/` is the account/licensing server for Pro (not deployed).
+> Not the website: `apps/desktop/src/renderer/` is the UI **inside the Reflex app** (task bar, reply panel, settings).
 
 ## Preview locally
 

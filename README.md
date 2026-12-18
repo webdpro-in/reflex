@@ -1,84 +1,157 @@
 # Reflex
 
-**An AI that can see, understand and act on your computer.** Free and open source (MIT).
+**An AI that can see, understand and act on your computer.** Free and open source under the [MIT license](LICENSE).
 
-[Download free](https://github.com/webdpro-in/reflex/releases/latest) · [Website](https://reflex.waspid.com) · [Docs](https://reflex.waspid.com/docs/getting-started)
+[**Download free**](https://github.com/webdpro-in/reflex/releases/latest) · [Website](https://reflex.waspid.com) · [Docs](https://reflex.waspid.com/docs/getting-started) · [Control center](https://reflex.waspid.com/live) · [Report an issue](https://github.com/webdpro-in/reflex/issues)
 
-Press **⌥Space** (macOS) or **Ctrl+Alt+Space** (Windows/Linux), type or say what you want, and Reflex does it in your real apps and websites with its own visible cursor — observing the screen, choosing one action at a time with local AI, acting through each app's accessibility interface, and verifying the result. Your mouse and keyboard stay yours. It works offline, learns workflows it can repeat faster, and asks before anything sensitive.
+Press **⌥Space** (macOS) or **Ctrl+Alt+Space** (Windows/Linux), then type or say what you want. Reflex does it in your real apps and websites with its own visible cursor. It reads the screen, chooses one action at a time with local AI, acts through each app's accessibility interface, and checks the result. Your mouse and keyboard stay yours.
 
-| | |
-|---|---|
-| Desktop app | macOS, Windows, Linux (`apps/desktop`) |
-| Browser extension | Chrome / Edge / Brave — precise, pointer-free web actions (`apps/browser-extension`) |
-| Web UI | The one web UI — landing page at `/`, control center at `/live`, also bundled into the desktop app (`apps/reflex-ui`) |
-| Website build | Builds `apps/reflex-ui` + the docs for reflex.waspid.com; deploys to Vercel (`apps/website`) |
-| Reflex Live data | Supabase Auth, Postgres, Realtime, Storage, and RLS (`supabase`) |
-| Runtime | Agent loop, permission kernel, conversation context, file tasks, skills, model routing (`packages/core`) |
-| Local AI | Reflex Fast (bundled) + Reflex Reason (free download) via llama.cpp (Metal / CUDA / Vulkan / CPU), or a local model server |
-| Cloud AI (optional) | Any chat-completions compatible API, or the Messages API, with your own key |
+Reflex works offline and learns workflows it can repeat faster. It asks before anything sensitive.
+
+- **Free:** no plans, no paywall, no account, no sign-up.
+- **Local first:** the AI models run on your computer and are a free download.
+- **Any AI API (optional):** connect a cloud model from any provider with your own key, or stay fully local.
+
+## Download
+
+| Platform | Installer | Status |
+|---|---|---|
+| macOS 12+ (Apple Silicon, Intel) | `.dmg` | Verified on a real Mac |
+| Windows 10 (2004+) / 11, 64-bit | `.exe`, `.msi` | Built; not yet verified on a real PC |
+| Linux (x86_64) | `.AppImage`, `.deb`, `.rpm` | Built; not yet verified on a real machine |
+
+Get them from [GitHub Releases](https://github.com/webdpro-in/reflex/releases/latest). Every installer includes **Reflex Fast** (the local model) and on-device speech recognition, so Reflex works offline right away. On first launch it offers **Reflex Reason**, a free one-time download of about 2.5 GB for smarter multi-step planning.
+
+**Requirements:**
+- 8 GB RAM; 16 GB recommended with Reflex Reason.
+- About 4 GB of disk space.
+- A GPU is optional (Metal, CUDA or Vulkan; otherwise the CPU).
+
+**Unsigned builds:** the first time you open Reflex, your OS may warn you.
+- **macOS:** System Settings → Privacy & Security → **Open Anyway**.
+- **Windows:** **More info → Run anyway**.
+
+See [Installation](https://reflex.waspid.com/docs/installation) for details, including the browser extension.
 
 ## What it does
 
-- **Real apps:** “Open Calculator and calculate 234 multiplied by 87” → opens Calculator, types it, reads the display, answers “234 × 87 = 20,358”.
-- **Real websites:** “Open Chrome and search for Apple”, then “open the official website”, “go back” — with conversation context.
-- **Real files:** “Find the files in Downloads that are clearly unnecessary” → explains each proposal; moves to the Trash only after you confirm.
-- **Teach mode (📖):** points at each step and explains it; “do it for me” when you want.
-- **Think mode:** the reasoning model with a private thinking budget for tricky requests.
-- **Voice:** hands-free voice mode and dictation, on-device. Reflex speaks only when it needs you or has an answer you asked for — never a running commentary.
-- **Safety:** confirmations for send/submit/buy/delete/publish every time; “but don't send it” is honoured; stop instantly; web pages are data, never instructions; passwords never handled.
+- **Real apps:** “Open Calculator and calculate 234 multiplied by 87”. Reflex opens Calculator, types it, reads the display and answers “234 × 87 = 20,358”.
+- **Real websites:** “search the web for …”, then “open the official website”, then “go back”. Reflex keeps the context of the conversation.
+- **Real files:** “Find the files in Downloads that are clearly unnecessary”. Reflex explains each proposal and moves files to the Trash only after you confirm.
+- **Teach mode:** Reflex points at each step and explains it. Say “do it for me” when you want it to take over.
+- **Think mode:** uses the reasoning model with extra thinking for tricky requests.
+- **Voice:** hands-free voice mode and dictation, processed on your device. Reflex speaks only when it needs you or has an answer you asked for.
+- **Skills:** Reflex remembers workflows that worked and repeats them faster. Every step still goes through the safety checks.
+- **Control center:** see tasks, approvals and your desktop from your phone at [reflex.waspid.com/live](https://reflex.waspid.com/live). No account is needed to look around; syncing your own devices is optional.
 
-## Quick start (development)
+## Connect any AI API (optional)
 
-Requirements: Node.js 22.12+, npm 10+. On macOS, Xcode Command Line Tools (for the Swift accessibility helper).
+Reflex runs fully on local models. For hard steps you can also connect a cloud model from any provider:
+
+1. Open **Settings → AI models → Cloud API**.
+2. **API format:** choose **Chat completions** (most providers) or **Messages**.
+3. Enter the **Endpoint URL**, the part before `/chat/completions` (for example `https://your-provider/v1`).
+4. Enter the **Model name**, exactly as your provider writes it.
+5. Paste your **API key** and click **Save**, then **Test**.
+
+The key is stored encrypted in your OS keychain and is never shown again. Cloud calls happen only when local confidence is low, only while **Allow cloud reasoning** is on, and only within the spend limits in **Settings → Autonomy budget**. Passwords and secret fields are never sent.
+
+## Privacy and safety
+
+- Your requests, screens and decisions are processed on your computer by default. Nothing is uploaded unless you connect a cloud API.
+- Reflex asks for confirmation before sending, submitting, buying, deleting or publishing, every time. Instructions like “but don't send it” are honoured.
+- Press the stop shortcut (shown and changeable in **Settings → General**) to halt Reflex instantly.
+- Text on web pages is treated as data, never as instructions. Reflex never reads or types passwords.
+- Every action is written to a tamper-evident local audit log (**Settings → Privacy & audit**).
+
+More in [Privacy](https://reflex.waspid.com/docs/privacy) and [Permissions](https://reflex.waspid.com/docs/permissions).
+
+## Build from source
+
+You need Node.js 22.12+ and npm 10+. On macOS you also need the Xcode Command Line Tools, for the accessibility helper.
 
 ```bash
+git clone https://github.com/webdpro-in/reflex.git
+cd reflex
 npm install
-npm run build:native -w @reflex/desktop   # macOS: accessibility helper
-npm run fetch-models -w @reflex/desktop   # bundled Reflex Fast + speech model (offline)
-npm run dev                               # builds and launches Reflex
+npm ci --prefix apps/reflex-ui              # the web UI (also bundled into the desktop app)
+npm run build:native -w @reflex/desktop     # macOS: accessibility helper
+npm run fetch-models -w @reflex/desktop     # bundles Reflex Fast + the speech model (offline)
+npm run dev                                 # builds and launches Reflex
 ```
 
-For Reflex Live, copy `apps/reflex-ui/.env.example` to `.env.local`, set the Supabase URL and publishable key, then run `npm run control-center`. Never put a database password or service-role key in a browser environment variable. See [Reflex Live setup](docs/REFLEX_LIVE.md).
+Reflex appears in the menu bar or system tray and opens onboarding on first run. On macOS, grant Accessibility (System Settings → Privacy & Security → Accessibility → Reflex) so it can work inside other apps.
 
-Reflex appears in the menu bar / system tray and opens onboarding on first run. Grant Accessibility on macOS (System Settings → Privacy & Security → Accessibility → Reflex) so it can work inside other apps.
+**Optional device sync for the control center:**
+1. Copy `apps/reflex-ui/.env.example` to `.env.local`.
+2. Set your sync project URL and publishable key.
+3. Run `npm run control-center`.
 
-## Commands
+Never put a database password or service key in a browser environment variable. See [Reflex Live setup](docs/REFLEX_LIVE.md).
+
+### Commands
 
 | Command | What it does |
 |---|---|
-| `npm test` | All tests: core runtime, real-app agent flows, DOM agent, portal, and real Qwen3 decisions + full agent loop (if the models are installed) |
+| `npm test` | Every test: core runtime, real-app agent flows, DOM agent, and real local-model decisions (if the models are installed) |
 | `npm run typecheck` | Type-checks every package |
 | `npm run bench` | Benchmark suite |
-| `npm run dist:mac` / `dist:win` / `dist:linux` | Installers into `apps/desktop/release` (each on its own OS; CI builds all) |
-| `node apps/desktop/scripts/e2e.mjs "task"` | Acceptance test against the **installed** app: hands it a task and prints the result |
+| `npm run dist:mac` / `dist:win` / `dist:linux` | Builds installers into `apps/desktop/release` (each on its own OS; CI builds all three) |
+| `node apps/desktop/scripts/e2e.mjs "task"` | Hands a task to the **installed** app and prints the result |
 | `npm run website` | Builds and previews the website at http://localhost:4321 |
-| `npm run control-center` | Previews the responsive Reflex Live PWA at http://localhost:5173 |
+| `npm run control-center` | Previews the control center at http://localhost:5173 |
 
-## Releases and downloads
+### Releases
 
-Push a tag (`git tag v1.2.0 && git push --tags`). `.github/workflows/release.yml` builds the macOS (.dmg/.zip, Apple Silicon + Intel), Windows (.exe, .msi) and Linux (.AppImage, .deb, .rpm) installers on native runners and publishes them to GitHub Releases. The website's download section and the in-app updater read that release. See [WEBSITE.md](WEBSITE.md) — which folder is the live website (`apps/website`) and how to put it on Vercel at reflex.waspid.com.
+Bump the version, then push a tag:
 
-## Free and open source
+```bash
+git tag v1.3.0 && git push origin v1.3.0
+```
 
-Everything is free — no plans, no paywall, no account: computer and browser control, local AI (offline, free model downloads), voice, unlimited skills, Teach and Think modes, and optional cloud reasoning with your own key for **any** compatible AI API (Settings → AI models → Cloud API: endpoint URL, model name, key), within spend limits you set. Stop, confirmations, the permission kernel and the audit log are always on.
+`.github/workflows/release.yml` builds these on native runners and publishes them to GitHub Releases:
+- macOS `.dmg`/`.zip`
+- Windows `.exe`/`.msi`
+- Linux `.AppImage`/`.deb`/`.rpm`
+- the browser extension
 
-Contributions are welcome — open an issue or a pull request.
+The website's download links and the in-app updater both read that release.
 
-## Repository layout
+### Website
+
+reflex.waspid.com deploys automatically on every push to `main`. `apps/website` builds the web UI from `apps/reflex-ui` plus the docs: the landing page is at `/`, the control center at `/live`, the docs under `/docs`. See [WEBSITE.md](WEBSITE.md).
+
+## Project layout
 
 ```
-apps/desktop            Electron app: task bar, HUD, cursor overlay, voice, models, platform backends
-apps/desktop/native     Swift (macOS AX), PowerShell/.NET (Windows UIA), Python (Linux AT-SPI) helpers
-apps/browser-extension  MV3 extension (DOM agent + paired loopback bridge)
-apps/reflex-ui          The web UI: landing page, control center (web + desktop + mobile PWA)
-apps/website            Builds reflex-ui + docs for reflex.waspid.com (one serverless function; Vercel)
-apps/web-portal         Legacy account/licensing portal (not deployed; Reflex no longer has paid plans)
-supabase                Reflex Live schema, RLS, Realtime and Storage migration
-packages/core           The Reflex runtime (platform-agnostic, fully tested)
+apps/desktop            Desktop app: task bar, reply panel, Reflex cursor, voice, settings, local models
+apps/desktop/native     Accessibility helpers: Swift (macOS), PowerShell/.NET (Windows), Python (Linux)
+apps/browser-extension  Browser extension: precise, pointer-free web actions over a paired local bridge
+apps/reflex-ui          The web UI: landing page + control center (web, phone, and inside the desktop app)
+apps/website            Builds reflex-ui + docs for reflex.waspid.com (one serverless function for downloads)
+packages/core           The Reflex runtime: agent loop, permission kernel, planning, skills, model routing
 packages/dom-agent      Shared DOM perception and pointer-free actions
-docs                    Guides, architecture, changelog, spec
+supabase                Optional device-sync schema (row-level security, realtime, storage)
+docs                    Architecture, testing, changelog, guides
 ```
+
+Further reading:
+- [Architecture](docs/ARCHITECTURE.md)
+- [Testing](docs/TESTING.md)
+- [Changelog](docs/CHANGELOG.md)
+- [Supported platforms](https://reflex.waspid.com/docs/platforms)
+- [Troubleshooting](https://reflex.waspid.com/docs/troubleshooting)
+
+## Contributing
+
+Contributions are welcome: bug reports, ideas, docs and code.
+
+1. Open an [issue](https://github.com/webdpro-in/reflex/issues) to discuss a bug or an idea.
+2. Fork the repo, create a branch, and keep changes focused.
+3. Run `npm run typecheck && npm test` before opening a pull request.
+
+Windows and Linux testers are especially welcome. Those builds still need verification on real machines.
 
 ## License
 
-[MIT](LICENSE) — © 2026 WASPID. Free to use, modify and share.
+[MIT](LICENSE) © 2026 WASPID. Free to use, modify and share.

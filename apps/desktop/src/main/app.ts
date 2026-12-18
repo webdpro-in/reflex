@@ -14,6 +14,7 @@ import {
   SkillMemory,
   TaskFailure,
   effectiveBudget,
+  entitlementsFor,
   isAmendment,
   labelSimilarity,
   parseConfirmation,
@@ -33,7 +34,6 @@ import {
 import { DEMO_MODE, IS_DEV, PLATFORM, paths, type Paths } from "./env.js";
 import { appendJsonl, FileAuditSink, FileCheckpointStore, FileSkillPersistence, FileSpendStore, SettingsStore } from "./store.js";
 import { Secrets } from "./secrets.js";
-import { LicenseManager } from "./license.js";
 import { AccessibilityAdapter, type FrontApp } from "./platform/accessibility.js";
 import { PracticeDesk } from "./dom/practice.js";
 import { ExtensionBridge } from "./dom/extension-bridge.js";
@@ -76,7 +76,8 @@ export class ReflexApp {
   readonly p: Paths = paths();
   readonly settings = new SettingsStore(this.p.settings);
   readonly secrets = new Secrets(this.p.secrets);
-  readonly license = new LicenseManager(this.secrets, () => process.env.REFLEX_PORTAL_URL || this.settings.get().account.portalUrl);
+  /** Reflex is free and open source: everyone gets every capability. No accounts, no licenses. */
+  readonly license = { entitlements: () => entitlementsFor("free") };
   readonly auditSink = new FileAuditSink(this.p.audit);
   readonly audit = new AuditLog(this.auditSink, this.auditSink.tail());
   readonly skills = new SkillMemory(new FileSkillPersistence(this.p.skills), Date.now, () => this.license.entitlements().maxSkills);
@@ -233,7 +234,6 @@ export class ReflexApp {
     if (this.settings.get().presence.floatingButton) this.floating.show(this.settings.get().presence);
     this.stt.onEvent = (e) => this.onVoice(e);
     this.models.onChange = () => this.broadcast("models:status", this.models.status());
-    this.license.onChange = () => this.broadcastState();
     this.settings.onChange((s, prev) => this.onSettingsChanged(s, prev));
     this.hud.onPromptChange = () => this.onSnapshot(this.orchestrator.snapshot);
     // Replies appear in the panel at the top right of the display the user is on; its size is theirs to choose.
@@ -270,8 +270,6 @@ export class ReflexApp {
     void this.live.start();
     void this.taskbar.prewarm();
     if (!IS_DEV) app.setLoginItemSettings({ openAtLogin: this.settings.get().launchAtLogin });
-    void this.license.refresh();
-    setInterval(() => void this.license.refresh(), 24 * 3600_000).unref();
     void this.stt.setMode(this.idleListenMode());
     startAutoUpdates((msg) => this.notifyEvent("completed", "Update ready", msg));
     // After an update of an unsigned build, re-ask for Accessibility with one switch to turn on.
@@ -747,7 +745,6 @@ export class ReflexApp {
       version: app.getVersion(),
       platform: PLATFORM,
       dev: IS_DEV,
-      account: this.license.state(),
       entitlements: { ...ent, maxSkills: Number.isFinite(ent.maxSkills) ? ent.maxSkills : null },
       planComparison: PLAN_COMPARISON,
       shortcuts: { ...this.shortcuts.state, activateLabel: prettyShortcut(this.shortcuts.state.activate), stopLabel: prettyShortcut(this.shortcuts.state.stop) },
@@ -991,17 +988,6 @@ export class ReflexApp {
     handle("voice:config", ["voice"], () => ({ model: this.sttModel() }));
 
     // Account & plan
-    handle("account:status", ui, () => this.license.state());
-    handle("account:link", ui, () => this.license.startLink());
-    handle("account:sign-out", ui, () => {
-      this.license.signOut();
-      return this.license.state();
-    });
-    handle("account:dev-plan", ui, (p: { plan: "free" | "pro" | null }) => {
-      const ok = this.license.setDevPlan(p?.plan ?? null);
-      return { ok, state: this.publicState() };
-    });
-
     // Permissions & onboarding
     handle("permissions:status", ui, () => this.permissionsStatus());
     handle("permissions:request", ui, async (p: { kind: "accessibility" | "screen" | "microphone" }) => {

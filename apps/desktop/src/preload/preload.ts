@@ -17,15 +17,15 @@ const INVOKE: Record<string, string[]> = {
   settings: [
     ...COMMON, "settings:get", "settings:set", "task:start", "task:control", "app:open-practice", "app:open-external", "app:quit",
     "skills:list", "skills:rename", "skills:enable", "skills:delete", "models:status", "models:download", "models:cancel", "models:delete",
-    "models:test", "cloud:set-key", "cloud:test", "voice:voices", "voice:preview", "voice:stop-preview", "account:status", "account:link",
-    "account:sign-out", "account:dev-plan", "permissions:status", "permissions:request", "shortcut:check", "extension:pair",
+    "models:test", "cloud:set-key", "cloud:test", "voice:voices", "voice:preview", "voice:stop-preview",
+    "permissions:status", "permissions:request", "shortcut:check", "extension:pair",
     "extension:status", "extension:revoke", "audit:tail", "audit:verify", "bench:run", "bench:last",
     "diagnostics:status", "diagnostics:ai-test", "models:import",
   ],
   onboarding: [
     ...COMMON, "settings:get", "settings:set", "task:start", "app:open-practice", "app:open-settings", "app:open-external", "models:status",
     "models:download", "models:cancel", "voice:voices", "voice:preview", "permissions:status", "permissions:request", "onboarding:complete",
-    "account:dev-plan", "account:link", "shortcut:check", "models:import", "diagnostics:status",
+    "shortcut:check", "models:import", "diagnostics:status",
   ],
   "control-center": [
     ...COMMON,

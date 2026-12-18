@@ -76,9 +76,9 @@ The task bar is a panel at the bottom-center of the display under the pointer, a
 - `scripts/after-pack.cjs` keeps only the target architecture's llama.cpp binaries; `scripts/after-sign.cjs` ad-hoc signs macOS builds when no Developer ID is configured. Electron fuses disable run-as-Node, `NODE_OPTIONS` and inspector flags.
 - `.github/workflows/release.yml` builds all installers on native runners and publishes them to GitHub Releases; `apps/website/api/releases.js` serves that release to reflex.waspid.com; `electron-updater` reads the same release.
 
-## Portal (apps/web-portal)
+## Free and open source
 
-Node HTTP + built-in SQLite, no framework. Tables: `users`, `sessions`, `device_codes`, `devices`, `waitlist` — deliberately nothing for screen, task or skill data. Licenses are Ed25519-signed JSON claims verified offline by the desktop app; refresh re-checks the signature and that the device is still linked.
+Reflex has no accounts, licenses or paid plans. Every plan id in `packages/core/src/plans/entitlements.ts` grants every capability, including the optional cloud tier, which talks to any chat-completions compatible API or the Messages API with the user's own key (`apps/desktop/src/main/models/cloud.ts`).
 
 ## Reflex Live control plane
 

@@ -64,7 +64,9 @@ for (const name of renderers) {
     if (/\.(html|css)$/.test(f) || f === "worklet.js") cpSync(join(root, "src/renderer", name, f), join(outdir, f));
   }
 }
-cpSync(join(repo, "apps", "reflex-ui", "dist"), join(dist, "renderer", "control-center"), { recursive: true });
+// Only the control center ships in the app: leave out the landing page and its large media.
+const landingOnly = /(\.mp4|\.map|land\.png|meadow\.png|sky\.jpg|[\\/]landing-[^\\/]+|[\\/]index\.html)$/;
+cpSync(join(repo, "apps", "reflex-ui", "dist"), join(dist, "renderer", "control-center"), { recursive: true, filter: (f) => !landingOnly.test(f) });
 copyFileSync(join(dist, "renderer", "control-center", "live.html"), join(dist, "renderer", "control-center", "index.html"));
 for (const f of ["base.css", "command.css"]) cpSync(join(root, "src/renderer/shared", f), join(dist, "renderer/shared", f));
 
