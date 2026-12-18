@@ -2,6 +2,7 @@
   "name": "@reflex/core",
   "version": "1.2.1",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Platform-agnostic Reflex runtime: permission kernel, autonomy budget, skill memory, learning mode, model routing, orchestrator.",
   "exports": {

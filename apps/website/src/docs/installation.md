@@ -1,6 +1,6 @@
 # Installation
 
-Every installer includes the **Qwen3-0.6B** local AI model and **on-device speech recognition**, so Reflex works offline as soon as it's installed. On first launch Reflex offers **Qwen3-4B** (about 2.5 GB, downloaded once) for smarter multi-step planning; you can also import the file if the computer has no internet.
+Every installer includes the **Reflex Fast** local AI model and **on-device speech recognition**, so Reflex works offline as soon as it's installed. On first launch Reflex offers **Reflex Reason** (about 2.5 GB, downloaded once) for smarter multi-step planning; you can also import the file if the computer has no internet.
 
 ## macOS
 
@@ -10,7 +10,7 @@ Every installer includes the **Qwen3-0.6B** local AI model and **on-device speec
 
 Current builds are not yet notarized by Apple. The first time you open Reflex, macOS may say it can't verify the developer. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Reflex (you only do this once). If macOS says the app is “damaged”, run `xattr -cr /Applications/Reflex.app` in Terminal and open it again.
 
-Requirements: macOS 12 or later, 8 GB RAM (16 GB recommended for Qwen3-4B), about 4 GB of disk space with both models.
+Requirements: macOS 12 or later, 8 GB RAM (16 GB recommended for Reflex Reason), about 4 GB of disk space with both models.
 
 ## Windows
 

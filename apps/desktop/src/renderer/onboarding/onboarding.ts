@@ -145,7 +145,7 @@ async function models(): Promise<Node[]> {
       h(
         "div",
         { class: "text" },
-        h("b", null, s.name),
+        h("b", null, s.slot === "fast" ? "Reflex Fast" : "Reflex Reason"),
         h("span", null, desc),
         h("div", { class: "meter" }, h("div", { style: `width:${pct.toFixed(1)}%` })),
         h("span", { class: "faint" }, s.present ? `Installed (${fmtBytes(s.sizeBytes)})` : s.downloading ? `${fmtBytes(s.downloading.downloaded)} of ${fmtBytes(s.downloading.total)}` : size),
@@ -155,7 +155,7 @@ async function models(): Promise<Node[]> {
   };
   return [
     h("h1", null, "Local AI"),
-    h("p", { class: "lead" }, "Two Qwen3 models run on your computer, offline and free. Qwen3-0.6B is already installed with Reflex. Download Qwen3-4B once (about 2.5 GB) for smarter multi-step planning — after that, everything works without internet."),
+    h("p", { class: "lead" }, "Two Reflex models run on your computer, offline and free. Reflex Fast is already installed. Download Reflex Reason once — free, about 2.5 GB — for smarter multi-step planning. After that, everything works without internet."),
     h(
       "div",
       { class: "items" },

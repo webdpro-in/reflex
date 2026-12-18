@@ -20,8 +20,8 @@ export function priceFor(model: string): [number, number] {
 export class CloudRefusalError extends Error {}
 
 /**
- * Level 4 — frontier cloud reasoning (Claude). Reached deliberately: only on Pro, only
- * when enabled in settings, and only within the autonomy budget's cloud spend.
+ * Level 4 — cloud reasoning over the Messages API format. Reached deliberately: only when
+ * enabled in settings, with the user's own key, and only within the autonomy budget's cloud spend.
  * Screen content sent here is the structured element list (and, for vision, a screenshot
  * with the Reflex overlay masked). Never credentials: secret fields are never read.
  */
@@ -96,6 +96,113 @@ export class AnthropicModel implements LanguageModel {
       model: response.model || model,
     };
   }
+}
+
+/**
+ * Level 4 over any chat-completions compatible endpoint: the user's own base URL, key and model.
+ * Spend is metered only when the user enters prices; otherwise usage is recorded at $0.
+ */
+export class CompatibleModel implements LanguageModel {
+  readonly tier = "cloud" as const;
+  readonly supportsVision = true;
+
+  constructor(
+    private readonly apiKey: () => string | undefined,
+    private readonly baseUrl: () => string,
+    private readonly model: () => string,
+    private readonly enabled: () => boolean,
+  ) {}
+
+  get id(): string {
+    return this.model() || "cloud";
+  }
+
+  isAvailable(): boolean {
+    return this.enabled() && !!this.apiKey() && !!this.baseUrl() && !!this.model();
+  }
+
+  async generateJson<T>(req: JsonRequest): Promise<JsonResponse<T>> {
+    const key = this.apiKey();
+    const base = this.baseUrl();
+    const model = this.model();
+    if (!key) throw new Error("No cloud API key configured.");
+    if (!base || !model) throw new Error("Set the cloud endpoint URL and model name first.");
+    const promptText = `${req.prompt}\n\nReply with one JSON object matching this JSON Schema:\n${JSON.stringify(req.schema)}`;
+    const content = [
+      { type: "text", text: promptText },
+      ...(req.images ?? []).map((img) => ({ type: "image_url", image_url: { url: `data:${img.mediaType};base64,${img.dataBase64}` } })),
+    ];
+    const t0 = Date.now();
+    const timeout = AbortSignal.timeout(60_000);
+    const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
+    let res: Response;
+    try {
+      res = await fetch(`${base}/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model,
+          max_tokens: req.maxTokens ?? 4000,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: req.system },
+            { role: "user", content: req.images?.length ? content : promptText },
+          ],
+        }),
+        signal,
+      });
+    } catch (err) {
+      if (req.signal?.aborted) throw err;
+      throw new Error(`Could not reach ${new URL(base).host}: ${(err as Error).message}`.slice(0, 300));
+    }
+    const body = (await res.json().catch(() => ({}))) as {
+      model?: string;
+      choices?: { message?: { content?: string; refusal?: string }; finish_reason?: string }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+      error?: { message?: string };
+    };
+    if (res.status === 401 || res.status === 403) throw new Error("The cloud API key was rejected.");
+    if (res.status === 429) throw new Error("The cloud model is rate limited right now.");
+    if (!res.ok) throw new Error(`Cloud error ${res.status}: ${body.error?.message ?? res.statusText}`.slice(0, 300));
+    const choice = body.choices?.[0];
+    if (choice?.message?.refusal) throw new CloudRefusalError("The cloud model declined this request.");
+    if (choice?.finish_reason === "length") throw new Error("The cloud response was cut off.");
+    const text = choice?.message?.content ?? "";
+    return {
+      value: extractJson(text) as T,
+      usage: { inputTokens: body.usage?.prompt_tokens ?? 0, outputTokens: body.usage?.completion_tokens ?? 0, costUsd: 0 },
+      latencyMs: Date.now() - t0,
+      model: body.model || model,
+    };
+  }
+}
+
+/** The configured cloud tier: whichever API format the user picked in Settings. */
+export class CloudModel implements LanguageModel {
+  readonly tier = "cloud" as const;
+  readonly supportsVision = true;
+
+  constructor(
+    private readonly provider: () => "compatible" | "anthropic",
+    private readonly messages: AnthropicModel,
+    private readonly compatible: CompatibleModel,
+  ) {}
+
+  private active(): LanguageModel {
+    return this.provider() === "anthropic" ? this.messages : this.compatible;
+  }
+
+  get id(): string {
+    return this.active().id;
+  }
+
+  isAvailable(): boolean {
+    return this.active().isAvailable();
+  }
+
+  generateJson<T>(req: JsonRequest): Promise<JsonResponse<T>> {
+    return this.active().generateJson<T>(req);
+  }
 
   /** Cheap connectivity/key check for Settings. */
   async test(): Promise<{ ok: boolean; detail: string }> {
@@ -104,9 +211,9 @@ export class AnthropicModel implements LanguageModel {
         system: "Reply with JSON.",
         prompt: 'Return {"ok": true}.',
         schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false },
-        maxTokens: 20,
+        maxTokens: 40,
       });
-      return { ok: r.value.ok === true, detail: `${r.model} answered in ${r.latencyMs} ms ($${r.usage.costUsd.toFixed(4)})` };
+      return { ok: r.value.ok === true, detail: `${r.model} answered in ${r.latencyMs} ms` };
     } catch (err) {
       return { ok: false, detail: (err as Error).message };
     }

@@ -2,6 +2,7 @@
   "name": "@reflex/browser-extension",
   "version": "1.2.1",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Reflex browser extension: DOM perception and pointer-free web actions for the Reflex desktop app.",
   "scripts": {

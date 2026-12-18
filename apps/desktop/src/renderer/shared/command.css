@@ -1,21 +1,21 @@
-/* The command surface: task bar, voice pill and HUD share this dark, glassy look. */
+/* The command surface: task bar, voice pill and HUD share this white, glassy look. */
 :root {
-  --cs-bg: rgba(33, 33, 35, 0.94);
-  --cs-bg-solid: #212123;
-  --cs-raise: rgba(255, 255, 255, 0.06);
-  --cs-raise-2: rgba(255, 255, 255, 0.1);
-  --cs-line: rgba(255, 255, 255, 0.09);
-  --cs-line-2: rgba(255, 255, 255, 0.16);
-  --cs-ink: #f2f2f3;
-  --cs-ink-2: #c5c5ca;
-  --cs-ink-3: #8e8e95;
-  --cs-blue: #3b6bd6;
-  --cs-blue-hi: #4d7ce6;
-  --cs-good: #3fcf8e;
-  --cs-warn: #f0b24a;
-  --cs-bad: #ff6b72;
-  --cs-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.35);
-  color-scheme: dark;
+  --cs-bg: rgba(255, 255, 255, 0.9);
+  --cs-bg-solid: #ffffff;
+  --cs-raise: rgba(30, 60, 120, 0.05);
+  --cs-raise-2: rgba(47, 107, 255, 0.09);
+  --cs-line: rgba(30, 60, 120, 0.1);
+  --cs-line-2: rgba(30, 60, 120, 0.18);
+  --cs-ink: #0e1726;
+  --cs-ink-2: #46546b;
+  --cs-ink-3: #8592a8;
+  --cs-blue: #2f6bff;
+  --cs-blue-hi: #4a7dff;
+  --cs-good: #1fa75a;
+  --cs-warn: #d98a12;
+  --cs-bad: #e0434f;
+  --cs-shadow: 0 18px 50px rgba(40, 80, 160, 0.16), 0 2px 10px rgba(40, 80, 160, 0.08);
+  color-scheme: light;
 }
 
 html,

@@ -39,7 +39,6 @@ import { PracticeDesk } from "./dom/practice.js";
 import { ExtensionBridge } from "./dom/extension-bridge.js";
 import { DesktopActivity, DesktopExecutor, DesktopPerception, PRACTICE_SURFACE, SurfaceTracker } from "./runtime/surfaces.js";
 import { ModelManager } from "./models/manager.js";
-import { CLOUD_MODELS } from "./models/cloud.js";
 import { TtsEngine } from "./voice/tts.js";
 import { SpeechInput, type ListenMode, type VoiceEvent } from "./voice/stt.js";
 import { OverlayController } from "./ui/overlay.js";
@@ -756,7 +755,6 @@ export class ReflexApp {
       extension: { port: this.bridge.port, connected: this.bridge.connected },
       practiceOpen: this.practice.isOpen,
       budget: effectiveBudget(this.settings.get().budget, ent),
-      cloudModels: CLOUD_MODELS,
     };
   }
 
@@ -970,8 +968,9 @@ export class ReflexApp {
     });
     handle("cloud:set-key", ui, (p: { key: string | null }) => {
       const key = p?.key ? String(p.key).trim() : null;
-      if (key && !/^sk-ant-[A-Za-z0-9_-]{10,}$/.test(key)) return { ok: false, detail: "That doesn't look like an Anthropic API key." };
-      this.secrets.set("anthropicApiKey", key);
+      if (key && (key.length < 8 || key.length > 400 || /\s/.test(key))) return { ok: false, detail: "That doesn't look like an API key." };
+      this.secrets.set("cloudApiKey", key);
+      this.secrets.set("anthropicApiKey", null);
       this.audit.record("settings.cloud_key", { set: !!key });
       return { ok: true };
     });

@@ -12,7 +12,7 @@
 | Logo / favicon | `apps/website/src/logo.svg` |
 | Download list (`/api/releases`) | `apps/website/api/releases.js` |
 | Hosting settings, security headers | `apps/website/vercel.json` |
-| Landing page (`/`) and mobile control center (`/live`) | `apps/reflex-ui/` (built into `public/` by `apps/website/build.mjs`) |
+| Landing page (`/`) and control center (`/live`) — the one web UI | `apps/reflex-ui/` (built into `public/` by `apps/website/build.mjs`) |
 
 `apps/website/public/` is **generated** by the build — don't edit it (it isn't committed).
 

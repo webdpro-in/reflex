@@ -2549,3 +2549,6 @@ h3 {
     top: var(--ty, 50%);
   }
 }
+
+/* Big tracked-out wordmark at the bottom of every docs page. */
+.footer-wordmark{margin:24px 0 -0.16em;text-align:center;font-weight:800;font-size:clamp(56px,17vw,260px);line-height:1;letter-spacing:.14em;text-indent:.14em;color:transparent;background:linear-gradient(180deg,#e7edf5 10%,rgba(231,237,245,0) 92%);-webkit-background-clip:text;background-clip:text;user-select:none;white-space:nowrap;overflow:hidden}

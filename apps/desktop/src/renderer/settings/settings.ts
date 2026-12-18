@@ -25,7 +25,6 @@ interface PublicState {
   extension: { port: number; connected: { id: string; browser: string; active?: { url: string; title: string } }[] };
   practiceOpen: boolean;
   budget: ReflexSettings["budget"];
-  cloudModels: string[];
 }
 
 interface ModelStatus {
@@ -41,7 +40,46 @@ let tab = "general";
 const main = document.getElementById("main")!;
 const tabsEl = document.getElementById("tabs")!;
 
-const TABS: { id: string; label: string; pro?: boolean }[] = [
+const ICONS: Record<string, string> = {
+  general: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  voice: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
+  cursor: "M5 3l14 8-6.5 1.5L9.5 19z",
+  models: "M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M6 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 9h6v6H9z",
+  autonomy: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5",
+  permissions: "M12 21s7-3.5 7-9V5l-7-2.5L5 5v7c0 5.5 7 9 7 9zM9 12l2 2 4-4",
+  skills: "M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z",
+  notifications: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0",
+  about: "M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z",
+  browser: "M14 4h6v6M10 14 20 4M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6",
+  privacy: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM12 15v2",
+  diagnostics: "M3 12h4l2.5-6 5 12 2.5-6h4",
+  bolt: "M13 2 4 14h7l-1 8 9-12h-7z",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.8-2.8.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.8-2.8.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.8 2.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1z",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  cloud: "M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z",
+  chip: "M9 9h6v6H9zM6 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  heart: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
+  sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
+  moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
+  menu: "M4 7h16M4 12h16M4 17h16",
+};
+
+function icon(name: string, size = 18): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "ic");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", ICONS[name] ?? ICONS.grid!);
+  svg.append(path);
+  return svg;
+}
+
+const TABS: { id: string; label: string }[] = [
   { id: "general", label: "General" },
   { id: "voice", label: "Voice" },
   { id: "cursor", label: "Cursor" },
@@ -50,10 +88,28 @@ const TABS: { id: string; label: string; pro?: boolean }[] = [
   { id: "permissions", label: "Permissions & sources" },
   { id: "skills", label: "Skills" },
   { id: "notifications", label: "Notifications" },
-  { id: "account", label: "Plan & account" },
   { id: "browser", label: "Browser extension" },
   { id: "privacy", label: "Privacy & audit" },
+  { id: "about", label: "Open source" },
   { id: "diagnostics", label: "Diagnostics" },
+];
+
+/** Section title → icon, so every card gets the same quiet header. */
+const SECTION_ICONS: [RegExp, string][] = [
+  [/open source|github|free|license/i, "about"],
+  [/activation|shortcut/i, "bolt"],
+  [/working|runtime|engine/i, "gear"],
+  [/task bar|conversation/i, "grid"],
+  [/cloud/i, "cloud"],
+  [/voice|speech|wake/i, "voice"],
+  [/cursor|appearance|motion/i, "cursor"],
+  [/permission|app decision|source|website/i, "permissions"],
+  [/notification|channel/i, "notifications"],
+  [/privacy|audit|data/i, "privacy"],
+  [/skill|learn/i, "skills"],
+  [/budget|per task|spend|where and when/i, "autonomy"],
+  [/system|benchmark|compare|test|diagnos/i, "diagnostics"],
+  [/model|\bai\b|included/i, "chip"],
 ];
 
 async function save(patch: Record<string, unknown>): Promise<void> {
@@ -111,12 +167,13 @@ function range(value: number, min: number, max: number, step: number, fmt: (v: n
 }
 
 function section(title: string | null, ...children: (Node | null)[]): HTMLElement {
-  return h("div", { class: "section" }, title ? h("h2", null, title) : null, ...children);
+  const name = title ? (SECTION_ICONS.find(([re]) => re.test(title))?.[1] ?? "grid") : "";
+  return h("div", { class: "section" }, title ? h("h2", null, h("span", { class: "sec-ic" }, icon(name, 16)), h("span", null, title)) : null, ...children);
 }
 
-function proLock(text: string): HTMLElement | null {
-  if (P.entitlements.plan === "pro") return null;
-  return h("div", { class: "pro-lock" }, h("span", { class: "chip pro" }, "PRO"), h("span", null, text), h("button", { style: "margin-left:auto", onclick: () => show("account") }, "See plans"));
+/** Display names: Reflex's own names for its local models, whatever files back them. */
+function modelName(slot: "fast" | "reason"): string {
+  return slot === "fast" ? "Reflex Fast" : "Reflex Reason";
 }
 
 function header(title: string, lead: string): Node[] {
@@ -129,13 +186,61 @@ function renderTabs(): void {
   clear(tabsEl);
   for (const t of TABS) {
     tabsEl.append(
-      h("button", { class: t.id === tab ? "active" : "", role: "tab", onclick: () => show(t.id) }, t.label, t.pro && P.entitlements.plan !== "pro" ? h("span", { class: "chip pro" }, "PRO") : null),
+      h("button", { class: t.id === tab ? "active" : "", role: "tab", "aria-selected": t.id === tab ? "true" : "false", onclick: () => { document.body.classList.remove("nav-open"); void show(t.id); } }, icon(t.id), h("span", null, t.label)),
     );
   }
   const chip = document.getElementById("plan-chip")!;
-  chip.textContent = P.entitlements.plan === "pro" ? "PRO" : "FREE";
-  chip.className = `chip ${P.entitlements.plan === "pro" ? "pro" : ""}`;
-  document.getElementById("nav-foot")!.textContent = `Reflex ${P.version} · ${P.platform}`;
+  chip.textContent = "FREE";
+  chip.className = "chip";
+  const foot = document.getElementById("nav-foot")!;
+  clear(foot);
+  foot.append(
+    h("div", { class: "ver-card" }, h("span", { class: "ver-ic" }, icon("bolt", 20)), h("div", null, h("b", null, `Reflex ${P.version}`), h("span", null, `${P.platform === "macos" ? "macOS" : P.platform === "windows" ? "Windows" : P.platform === "linux" ? "Linux" : P.platform} · free & open source`))),
+    h("div", { class: "wordmark", "aria-hidden": "true" }, "REFLEX"),
+  );
+}
+
+// ───────────── theme + mobile drawer ─────────────
+
+type Theme = "light" | "dark";
+function storedTheme(): Theme | null {
+  try {
+    const t = localStorage.getItem("reflex-theme");
+    return t === "light" || t === "dark" ? t : null;
+  } catch {
+    return null;
+  }
+}
+function currentTheme(): Theme {
+  return storedTheme() ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+}
+function applyTheme(t: Theme | null): void {
+  if (t) document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  const btn = document.getElementById("theme-btn");
+  if (btn) {
+    clear(btn);
+    btn.append(icon(currentTheme() === "dark" ? "moon" : "sun", 20));
+  }
+}
+function setupChrome(): void {
+  applyTheme(storedTheme());
+  document.getElementById("theme-btn")!.addEventListener("click", () => {
+    const next: Theme = currentTheme() === "dark" ? "light" : "dark";
+    try {
+      localStorage.setItem("reflex-theme", next);
+    } catch {
+      /* the choice just isn't remembered */
+    }
+    applyTheme(next);
+  });
+  const menu = document.getElementById("menu-btn")!;
+  menu.append(icon("menu", 20));
+  menu.addEventListener("click", () => document.body.classList.toggle("nav-open"));
+  document.getElementById("scrim")!.addEventListener("click", () => document.body.classList.remove("nav-open"));
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.body.classList.remove("nav-open");
+  });
 }
 
 async function show(id: string): Promise<void> {
@@ -151,14 +256,18 @@ async function show(id: string): Promise<void> {
     permissions: viewPermissions,
     skills: viewSkills,
     notifications: viewNotifications,
-    account: viewAccount,
+    about: viewAbout,
     browser: viewBrowser,
     privacy: viewPrivacy,
     diagnostics: viewDiagnostics,
   };
   const nodes = await (views[id] ?? viewGeneral)();
-  main.append(statusStrip(), ...nodes);
-  main.focus();
+  const strip = document.getElementById("strip")!;
+  clear(strip);
+  strip.append(statusStrip());
+  main.append(...nodes);
+  main.focus({ preventScroll: true });
+  main.scrollTop = 0;
 }
 
 /** Always-visible state of the parts Reflex needs: model, browser agent, accessibility, voice. */
@@ -179,7 +288,7 @@ function statusStrip(): HTMLElement {
     const reason = d.models.find((m) => m.slot === "reason");
     const localOk = !!fast?.present && d.runtime.ok;
     strip.append(
-      item("Local model", localOk ? (reason?.present ? "Ready" : "Ready (Qwen3-4B not installed)") : "Not ready", localOk, "models"),
+      item("Local model", localOk ? (reason?.present ? "Ready" : "Ready (Reflex Reason not installed)") : "Not ready", localOk, "models"),
       item("Browser agent", d.browser.connected.length ? `Connected (${d.browser.connected.map((c) => c.browser).join(", ")})` : "Not connected", d.browser.connected.length > 0, "browser"),
       item("Accessibility", d.permissions.accessibility === "granted" ? "Granted" : "Not granted", d.permissions.accessibility === "granted", "permissions"),
       item("Voice", d.voice.input === "on" ? (d.voice.offline ? "On (offline)" : "On") : "Off", d.voice.input === "on", "voice"),
@@ -222,7 +331,7 @@ function shortcutRecorder(current: string, onSet: (acc: string) => void): HTMLEl
 
 function viewGeneral(): Node[] {
   return [
-    ...header("General", "Reflex lives in your menu bar or system tray. Press the shortcut, click the presence button, or (Pro) say the wake phrase, then tell it what to do."),
+    ...header("General", "Reflex lives in your menu bar or system tray. Press the shortcut, click the presence button, or say the wake phrase, then tell it what to do."),
     section(
       "Activation",
       row("Activation shortcut", `Opens the task bar, focused for typing. Currently active: ${P.shortcuts.activateLabel}.`, shortcutRecorder(S.shortcuts.activate, (acc) => void save({ shortcuts: { activate: acc } }))),
@@ -312,7 +421,7 @@ async function viewVoice(): Promise<Node[]> {
         })(),
         toggle(S.voice.wakePhrase.enabled, (v) => void save({ voice: { wakePhrase: { enabled: v } } }), !ent.wakePhrase),
       ),
-      row("Speech recognition model", "Whisper base ships with Reflex and works offline. The others download once from Hugging Face (internet needed the first time).", select(S.voice.sttModel, [["onnx-community/whisper-base.en", "Whisper base — bundled, offline (default)"], ["onnx-community/whisper-tiny.en", "Whisper tiny — fastest (downloads once)"], ["onnx-community/whisper-small.en", "Whisper small — most accurate (downloads once)"]], (v) => void save({ voice: { sttModel: v } }), !ent.voiceInput)),
+      row("Speech recognition model", "The standard model ships with Reflex and works offline. The others are a free one-time download.", select(S.voice.sttModel, [["onnx-community/whisper-base.en", "Standard — bundled, offline (default)"], ["onnx-community/whisper-tiny.en", "Fastest — free download"], ["onnx-community/whisper-small.en", "Most accurate — free download"]], (v) => void save({ voice: { sttModel: v } }), !ent.voiceInput)),
     ),
   ];
 }
@@ -370,13 +479,13 @@ async function viewModels(): Promise<Node[]> {
       const out = h("span", { class: "faint", style: "font-size:12px" });
       actions.append(
         h("button", { onclick: async () => { out.textContent = "Testing…"; const r = await bridge.invoke<{ ok: boolean; detail: string }>("models:test", { slot: s.slot }); out.textContent = r.detail; } }, "Test"),
-        s.source === "user" ? h("button", { class: "danger", onclick: async () => { if (confirm(`Delete ${s.name}?`)) { await bridge.invoke("models:delete", { slot: s.slot }); void show("models"); } } }, "Delete") : "",
+        s.source === "user" ? h("button", { class: "danger", onclick: async () => { if (confirm(`Delete ${modelName(s.slot)}?`)) { await bridge.invoke("models:delete", { slot: s.slot }); void show("models"); } } }, "Delete") : "",
         out,
       );
     } else {
-      status.textContent = s.error ? `Error: ${s.error}` : "Not installed — needed once, then works offline";
+      status.textContent = s.error ? `Error: ${s.error}` : "Not installed — a free one-time download, then works offline";
       actions.append(
-        h("button", { class: "primary", onclick: () => void bridge.invoke("models:download", { slot: s.slot }).then(() => setTimeout(() => show("models"), 300)) }, `Download ${s.slot === "fast" ? "(~640 MB)" : "(~2.5 GB)"}`),
+        h("button", { class: "primary", onclick: () => void bridge.invoke("models:download", { slot: s.slot }).then(() => setTimeout(() => show("models"), 300)) }, `Download free ${s.slot === "fast" ? "(~640 MB)" : "(~2.5 GB)"}`),
         h("button", { onclick: async () => { const r = await bridge.invoke<{ ok: boolean; detail: string }>("models:import", { slot: s.slot }); if (r.ok) void show("models"); else if (r.detail !== "cancelled") alert(r.detail); } }, "Import file…"),
       );
     }
@@ -384,7 +493,7 @@ async function viewModels(): Promise<Node[]> {
       h(
         "div",
         { class: "card" },
-        h("h3", null, s.name, h("span", { class: "chip" }, s.slot === "fast" ? "fast" : "reason")),
+        h("h3", null, modelName(s.slot), h("span", { class: "chip" }, s.slot === "fast" ? "fast" : "reason")),
         h("p", null, roleText[s.slot]),
         meter,
         status,
@@ -394,33 +503,40 @@ async function viewModels(): Promise<Node[]> {
       ),
     );
   }
-  const keyInput = h("input", { type: "password", placeholder: st.cloud.keySet ? "•••••••• (saved in your keychain)" : "sk-ant-…", style: "width:260px", disabled: !ent.cloudReasoning }) as HTMLInputElement;
+  const keyInput = h("input", { type: "password", placeholder: st.cloud.keySet ? "•••••••• (saved in your keychain)" : "Paste your API key", class: "wide" }) as HTMLInputElement;
   const keyOut = h("span", { class: "faint", style: "font-size:12px" });
+  const textField = (value: string, placeholder: string, onSave: (v: string) => void): HTMLInputElement => {
+    const el = h("input", { value, placeholder, class: "wide", spellcheck: "false" }) as HTMLInputElement;
+    el.addEventListener("change", () => onSave(el.value.trim()));
+    return el;
+  };
+  const compatible = S.models.cloud.provider === "compatible";
   return [
-    ...header("AI models", "Reflex routes every decision to the smallest capable model: rules first, then Qwen3-0.6B, then Qwen3-4B — all on your device, offline, at zero cost. The optional cloud tier (Pro, your own API key) is used only for genuinely hard steps, within your spend budget, and never receives anything silently."),
+    ...header("AI models", "Reflex routes every decision to the smallest capable model: rules first, then Reflex Fast, then Reflex Reason — all on your device, offline, free to download and free to run. Optionally connect any cloud AI API with your own key for genuinely hard steps, within your spend budget. Nothing is ever sent silently."),
     cards,
     section(
       "Runtime",
-      row("Engine", `Embedded runs Qwen3 in-process (${st.runtime?.ok ? `GPU: ${st.runtime.gpu}` : st.runtime?.error ?? "not loaded yet"}). Ollama uses a local Ollama server with qwen3:0.6b / qwen3:4b.`, seg(S.models.backend, [["embedded", "Embedded"], ["ollama", "Ollama"]], (v) => void save({ models: { backend: v } }))),
+      row("Engine", `Built-in runs the models inside Reflex (${st.runtime?.ok ? `acceleration: ${st.runtime.gpu}` : st.runtime?.error ?? "not loaded yet"}). Local server uses a model server already running on this computer.`, seg(S.models.backend, [["embedded", "Built-in"], ["ollama", "Local server"]], (v) => void save({ models: { backend: v } }))),
       row("Keep models warm", "Unload after this many idle minutes so idle Reflex uses almost no memory.", number(S.models.keepWarmMinutes, 0, 240, 1, (v) => void save({ models: { keepWarmMinutes: v } }))),
       row("GPU acceleration", null, seg(S.models.gpu, [["auto", "Auto"], ["off", "CPU only"]], (v) => void save({ models: { gpu: v } }))),
-      row("Escalate from Qwen3-0.6B below", "Confidence under this goes to Qwen3-4B.", range(S.models.routing.fastMinConfidence, 0.3, 0.99, 0.01, (v) => v.toFixed(2), (v) => void save({ models: { routing: { fastMinConfidence: v } } }))),
-      row("Escalate from Qwen3-4B below", "Confidence under this goes to the cloud (Pro) or asks you.", range(S.models.routing.reasonMinConfidence, 0.3, 0.99, 0.01, (v) => v.toFixed(2), (v) => void save({ models: { routing: { reasonMinConfidence: v } } }))),
+      row("Escalate from Reflex Fast below", "Confidence under this goes to Reflex Reason.", range(S.models.routing.fastMinConfidence, 0.3, 0.99, 0.01, (v) => v.toFixed(2), (v) => void save({ models: { routing: { fastMinConfidence: v } } }))),
+      row("Escalate from Reflex Reason below", "Confidence under this goes to your cloud API (if connected) or asks you.", range(S.models.routing.reasonMinConfidence, 0.3, 0.99, 0.01, (v) => v.toFixed(2), (v) => void save({ models: { routing: { reasonMinConfidence: v } } }))),
     ),
     section(
-      "Cloud reasoning (Level 4)",
-      proLock("Cloud reasoning is part of Reflex Pro. Free runs fully local.") ?? h("span"),
-      row("Allow cloud reasoning", "Only for novel screens or hard planning, within your autonomy budget's spend limits.", toggle(S.models.routing.allowCloud, (v) => void save({ models: { routing: { allowCloud: v } } }), !ent.cloudReasoning)),
+      "Cloud API (optional, any provider)",
+      row("Allow cloud reasoning", "Only for novel screens or hard planning, within your autonomy budget's spend limits.", toggle(S.models.routing.allowCloud, (v) => void save({ models: { routing: { allowCloud: v } } }))),
+      row("API format", "Most AI APIs speak the chat-completions format. Pick Messages if your provider uses that format instead.", seg(S.models.cloud.provider, [["compatible", "Chat completions"], ["anthropic", "Messages"]], (v) => void save({ models: { cloud: { provider: v } } }).then(() => show("models")))),
+      compatible ? row("Endpoint URL", "The API's base URL, ending before /chat/completions — for example https://your-provider/v1.", textField(S.models.cloud.baseUrl, "https://…/v1", (v) => void save({ models: { cloud: { baseUrl: v } } }))) : null,
+      row("Model name", "Exactly as your provider names it.", textField(S.models.cloud.model, "model-name", (v) => void save({ models: { cloud: { model: v } } }))),
       row(
-        "Anthropic API key",
+        "API key",
         "Stored encrypted in your OS keychain; never shown again.",
         keyInput,
-        h("button", { disabled: !ent.cloudReasoning, onclick: async () => { const r = await bridge.invoke<{ ok: boolean; detail?: string }>("cloud:set-key", { key: keyInput.value || null }); keyOut.textContent = r.ok ? "Saved." : r.detail ?? "Error"; keyInput.value = ""; } }, "Save"),
-        h("button", { disabled: !ent.cloudReasoning, onclick: async () => { keyOut.textContent = "Testing…"; const r = await bridge.invoke<{ ok: boolean; detail: string }>("cloud:test"); keyOut.textContent = r.detail; } }, "Test"),
+        h("button", { onclick: async () => { const r = await bridge.invoke<{ ok: boolean; detail?: string }>("cloud:set-key", { key: keyInput.value || null }); keyOut.textContent = r.ok ? "Saved." : r.detail ?? "Error"; keyInput.value = ""; } }, "Save"),
+        h("button", { onclick: async () => { keyOut.textContent = "Testing…"; const r = await bridge.invoke<{ ok: boolean; detail: string }>("cloud:test"); keyOut.textContent = r.detail; } }, "Test"),
         keyOut,
       ),
-      row("Cloud model", null, select(S.models.cloud.model, P.cloudModels.map((m) => [m, m] as [string, string]), (v) => void save({ models: { cloud: { model: v } } }), !ent.cloudReasoning)),
-      row("Effort", "Lower effort is faster and cheaper per step.", seg(S.models.cloud.effort, [["low", "Low"], ["medium", "Medium"], ["high", "High"]], (v) => void save({ models: { cloud: { effort: v } } }))),
+      compatible ? null : row("Effort", "Lower effort is faster and cheaper per step.", seg(S.models.cloud.effort, [["low", "Low"], ["medium", "Medium"], ["high", "High"]], (v) => void save({ models: { cloud: { effort: v } } }))),
     ),
   ];
 }
@@ -447,11 +563,11 @@ function viewAutonomy(): Node[] {
   const apps = h("input", { value: b.allowedApps.join(", "), style: "width:320px", placeholder: "* (all permitted apps)" }) as HTMLInputElement;
   apps.addEventListener("change", () => void save({ budget: { allowedApps: apps.value.split(",").map((x) => x.trim()).filter(Boolean) } }));
   return [
-    ...header("Autonomy budget", "Limits on how far Reflex may go on its own. When a limit is reached, Reflex pauses safely and asks before continuing. Your plan sets the upper bounds; you can always set tighter ones."),
+    ...header("Autonomy budget", "Limits on how far Reflex may go on its own. When a limit is reached, Reflex pauses safely and asks before continuing. Reflex sets safe upper bounds; you can always set tighter ones."),
     section(
       "Per task",
-      row("Maximum duration", `Minutes of active work per task (your plan allows up to ${ent.maxTaskMinutesCap}). Time spent waiting for you doesn't count.`, number(b.maxTaskMinutes, 1, 1440, 1, (v) => void save({ budget: { maxTaskMinutes: v } })), h("span", { class: "faint" }, `effective: ${P.budget.maxTaskMinutes} min`)),
-      row("Maximum actions", `Actions per task (plan limit ${ent.maxActionsPerTaskCap}).`, number(b.maxActionsPerTask, 1, 100000, 1, (v) => void save({ budget: { maxActionsPerTask: v } })), h("span", { class: "faint" }, `effective: ${P.budget.maxActionsPerTask}`)),
+      row("Maximum duration", `Minutes of active work per task (up to ${ent.maxTaskMinutesCap}). Time spent waiting for you doesn't count.`, number(b.maxTaskMinutes, 1, 1440, 1, (v) => void save({ budget: { maxTaskMinutes: v } })), h("span", { class: "faint" }, `effective: ${P.budget.maxTaskMinutes} min`)),
+      row("Maximum actions", `Actions per task (up to ${ent.maxActionsPerTaskCap}).`, number(b.maxActionsPerTask, 1, 100000, 1, (v) => void save({ budget: { maxActionsPerTask: v } })), h("span", { class: "faint" }, `effective: ${P.budget.maxActionsPerTask}`)),
       row(
         "Highest risk Reflex may act at",
         "Steps above this become Guide mode: Reflex points, you do it. Sensitive steps at or below it still ask every time.",
@@ -460,7 +576,7 @@ function viewAutonomy(): Node[] {
     ),
     section(
       "Cloud spend",
-      proLock("Cloud reasoning (and its spend limits) is part of Reflex Pro.") ?? h("span"),
+      h("p", { class: "note" }, "Applies only when you connect your own cloud API. Local models are always free."),
       row("Per task (USD)", null, number(b.maxCloudSpendPerTaskUsd, 0, 1000, 0.05, (v) => void save({ budget: { maxCloudSpendPerTaskUsd: v } }))),
       row("Per day (USD)", null, number(b.maxCloudSpendPerDayUsd, 0, 10000, 0.5, (v) => void save({ budget: { maxCloudSpendPerDayUsd: v } }))),
     ),
@@ -532,7 +648,7 @@ async function viewPermissions(): Promise<Node[]> {
       "System access",
       mac ? row("Accessibility", "Lets Reflex read app interfaces and press buttons through macOS Accessibility — without touching your pointer.", status(perm.accessibility), perm.accessibility ? null : req("accessibility")) : row("UI Automation / AT-SPI", String(perm.accessibilityDetail || "Used to read and operate app interfaces."), status(perm.accessibility)),
       mac ? row("Screen Recording", "Optional: only for cloud vision on apps without accessibility data. The Reflex cursor is excluded from captures.", status(perm.screen), perm.screen === "granted" ? null : req("screen")) : null,
-      mac ? row("Microphone", "For voice input (Pro). Audio is processed on-device.", status(perm.microphone), perm.microphone === "granted" ? null : req("microphone")) : null,
+      mac ? row("Microphone", "For voice input. Audio is processed on-device.", status(perm.microphone), perm.microphone === "granted" ? null : req("microphone")) : null,
       row("Spoken output", String((perm.tts as { detail: string })?.detail ?? ""), status((perm.tts as { ok: boolean })?.ok)),
     ),
     section("App decisions", apps),
@@ -576,14 +692,14 @@ async function viewSkills(): Promise<Node[]> {
     );
   }
   const cap = P.entitlements.maxSkills;
-  return [...header("Skills", `Verified workflows Reflex has learned — plans, not macros: every step still runs through the permission kernel and is verified. Stored only on this device, never with passwords or personal data.${cap ? ` Your plan keeps up to ${cap} skills.` : ""}`), box];
+  return [...header("Skills", `Verified workflows Reflex has learned — plans, not macros: every step still runs through the permission kernel and is verified. Stored only on this device, never with passwords or personal data.`), box];
 }
 
 function viewNotifications(): Node[] {
   const ent = P.entitlements;
   const ev: [keyof ReflexSettings["notifications"]["desktop"], string, string][] = [
     ["started", "Task started", ""],
-    ["working", "Each step (working)", ent.perStepDesktopNotifications ? "" : "Pro"],
+    ["working", "Each step (working)", ""],
     ["blocked", "Blocked / needs you", ""],
     ["confirmation_required", "Confirmation required", ""],
     ["completed", "Completed", ""],
@@ -593,49 +709,42 @@ function viewNotifications(): Node[] {
     ...header("Notifications", "Progress always appears on the HUD. Choose which events also send a desktop notification. Mobile and web notifications arrive with Reflex Live (later)."),
     section(
       "Desktop notifications",
-      ...ev.map(([k, label, pro]) => row(label, pro ? "Per-step updates are part of Reflex Pro." : null, toggle(S.notifications.desktop[k], (v) => void save({ notifications: { desktop: { [k]: v } } }), !!pro))),
-      row("Sound", ent.notificationSounds ? null : "Part of Reflex Pro.", toggle(S.notifications.sound, (v) => void save({ notifications: { sound: v } }), !ent.notificationSounds)),
+      ...ev.map(([k, label, pro]) => row(label, null, toggle(S.notifications.desktop[k], (v) => void save({ notifications: { desktop: { [k]: v } } }), !!pro))),
+      row("Sound", null, toggle(S.notifications.sound, (v) => void save({ notifications: { sound: v } }))),
     ),
     section("Other channels", row("Mobile & web", "Follow tasks from your phone while Reflex Live continues approved work — coming after v1.", h("span", { class: "chip" }, "Later"))),
   ];
 }
 
-async function viewAccount(): Promise<Node[]> {
-  const a = P.account;
-  const table = h("table", null, h("thead", null, h("tr", null, h("th", null, ""), h("th", null, "Free"), h("th", null, "Pro"))), h("tbody", null, ...P.planComparison.map((r) => h("tr", null, h("td", null, r.feature), h("td", null, r.free), h("td", null, r.pro)))));
-  const out = h("span", { class: "faint" });
-  const nodes: Node[] = [
-    ...header("Plan & account", "Reflex works fully on the Free plan without an account. Pro expands capability, runtime and convenience — it never locks the core local experience."),
-    section(
-      "Your plan",
-      row(
-        a.plan === "pro" ? "Reflex Pro" : "Reflex Free",
-        a.signedIn ? `Signed in as ${a.email}${a.expiresAt ? ` · license valid until ${new Date(a.expiresAt).toLocaleDateString()}` : ""}` : a.source === "dev" ? "Developer plan override (this build only)." : "Not signed in.",
-        a.signedIn ? h("button", { onclick: async () => { await bridge.invoke("account:sign-out"); await refresh(); void show("account"); } }, "Sign out") : h("button", { class: "primary", onclick: async () => { out.textContent = "Opening your browser…"; const st = await bridge.invoke<PublicState["account"]>("account:link"); out.textContent = st.linking ? `Confirm code ${st.linking.userCode} in your browser.` : st.error ?? ""; } }, "Link account / upgrade"),
-        out,
-      ),
-      a.linking ? h("p", { class: "note" }, `Waiting for you to confirm code ${a.linking.userCode} at ${a.linking.verifyUrl}`) : null,
-      a.error ? h("p", { class: "note bad" }, a.error) : null,
+const REPO = "https://github.com/webdpro-in/reflex";
+
+function viewAbout(): Node[] {
+  const open = (url: string) => () => void bridge.invoke("app:open-external", { url });
+  return [
+    ...header("Open source", "Reflex is free and open source. Every feature is included, the local models are a free download, and the code is on GitHub for anyone to read, use and improve."),
+    h(
+      "div",
+      { class: "hero-card" },
+      h("div", { class: "mascot", "aria-hidden": "true" }, reflexMark(64)),
+      h("div", null, h("span", { class: "eyebrow" }, "FREE · OPEN SOURCE · MIT"), h("h2", null, "Free for everyone, forever."), h("p", null, "No plans, no paywalls, no account needed. Bring your own cloud API key from any provider if you want one — or stay fully local.")),
+      h("button", { class: "primary", onclick: open(REPO) }, "View on GitHub"),
     ),
-    section("Compare", table),
-    section("Reflex Live", row("Cloud continuation", "An optional cloud worker that can continue approved tasks when this computer is unavailable, send progress to your phone, and hand tasks back. Planned after v1.", h("button", { onclick: () => void bridge.invoke("app:open-external", { url: "https://reflex.waspid.com/live" }) }, "Join waitlist"))),
+    section(
+      "Open source",
+      row("Source code", "Read it, build it, fork it.", h("button", { onclick: open(REPO) }, "Open repository")),
+      row("Report an issue or idea", "Bugs, requests and questions are tracked in the open.", h("button", { onclick: open(`${REPO}/issues`) }, "Open issues")),
+      row("Downloads", "Installers for macOS, Windows and Linux.", h("button", { onclick: open(`${REPO}/releases/latest`) }, "All releases")),
+      row("License", "MIT — free to use, modify and share.", h("span", { class: "chip" }, "MIT")),
+    ),
+    section("What's included", h("table", null, h("tbody", null, ...P.planComparison.map((r) => h("tr", null, h("td", null, r.feature), h("td", null, r.free)))))),
   ];
-  if (P.dev) {
-    nodes.push(
-      section(
-        "Developer",
-        row("Simulate plan", "Development builds only: test Free and Pro features locally without the portal.", seg((a.source === "dev" ? a.plan : "none") as "free" | "pro" | "none", [["none", "License"], ["free", "Free"], ["pro", "Pro"]], async (v) => { await bridge.invoke("account:dev-plan", { plan: v === "none" ? null : v }); await refresh(); void show("account"); })),
-      ),
-    );
-  }
-  return nodes;
 }
 
 async function viewBrowser(): Promise<Node[]> {
   const st = await bridge.invoke<PublicState["extension"]>("extension:status");
   const codeOut = h("div", { class: "mono", style: "font-size:28px;letter-spacing:6px;margin:6px 0" });
   return [
-    ...header("Browser extension", "The Reflex extension lets Reflex read web pages precisely and act without the mouse (Chrome and Edge first). Pair it once with a code."),
+    ...header("Browser extension", "The Reflex extension lets Reflex read web pages precisely and act without the mouse (Chromium-based browsers first). Pair it once with a code."),
     section(
       "Pairing",
       row("Local bridge", `Listening on 127.0.0.1:${st.port || "—"} (this computer only).`, h("span", { class: `chip ${st.port ? "good" : "bad"}` }, st.port ? "On" : "Off")),
@@ -689,7 +798,7 @@ async function viewDiagnostics(): Promise<Node[]> {
       null,
       tr("Reflex", `${d.app.version} · ${d.app.platform} ${d.app.arch} · ${d.app.packaged ? "installed app" : "development build"}`),
       ...d.models.map((m) => tr(m.name, yes(m.present, m.present ? (m.loaded ? "loaded" : "installed") : "missing"), " ", h("span", { class: "faint" }, m.present ? `${fmtBytes(m.sizeBytes)} · ${m.source}` : ""), h("div", { class: "faint mono", style: "font-size:11px;word-break:break-all" }, m.path))),
-      tr("Runtime", yes(d.runtime.ok, d.runtime.ok ? "llama.cpp ready" : "error"), " ", h("span", { class: "faint" }, d.runtime.ok ? `acceleration: ${d.runtime.gpu === "false" || d.runtime.gpu === "cpu" ? "CPU" : d.runtime.gpu} · ${d.runtime.cpuCores} CPU cores` : d.runtime.error ?? "")),
+      tr("Runtime", yes(d.runtime.ok, d.runtime.ok ? "local engine ready" : "error"), " ", h("span", { class: "faint" }, d.runtime.ok ? `acceleration: ${d.runtime.gpu === "false" || d.runtime.gpu === "cpu" ? "CPU" : d.runtime.gpu} · ${d.runtime.cpuCores} CPU cores` : d.runtime.error ?? "")),
       tr("Memory", `${d.memory.appMb} MB used by Reflex (models load on demand) · ${(d.memory.systemFreeMb / 1024).toFixed(1)} GB of ${Math.round(d.memory.systemTotalMb / 1024)} GB RAM unused`),
       tr("Voice", yes(d.voice.input === "on", `input ${d.voice.input}`), " ", yes(d.voice.offline, d.voice.offline ? "speech model bundled (offline)" : "speech model downloads on first use"), h("div", { class: "faint" }, `output: ${d.voice.output}`)),
       tr("Browser extension", yes(d.browser.connected.length > 0, d.browser.connected.length ? "connected" : "not connected"), " ", h("span", { class: "faint" }, d.browser.connected.map((c) => `${c.browser}${c.url ? ` — ${c.url}` : ""}`).join("; ") || `listening on 127.0.0.1:${d.browser.port}`)),
@@ -730,7 +839,7 @@ async function viewDiagnostics(): Promise<Node[]> {
   return [
     ...header("Diagnostics", "The real state of Reflex on this device, and a test that runs genuine inference through the same local AI pipeline every task uses (no internet needed)."),
     section("System", sys),
-    section("Local AI test", h("p", { class: "faint" }, "Loads Qwen3-0.6B and Qwen3-4B, then asks them real questions: understanding a request, choosing the next action on a real-looking screen, using conversation context, and ignoring instructions hidden in a web page."), h("div", { style: "padding:6px 0 12px" }, runBtn), results),
+    section("Local AI test", h("p", { class: "faint" }, "Loads Reflex Fast and Reflex Reason, then asks them real questions: understanding a request, choosing the next action on a real-looking screen, using conversation context, and ignoring instructions hidden in a web page."), h("div", { style: "padding:6px 0 12px" }, runBtn), results),
     section("Benchmarks", h("div", { style: "padding:6px 0 12px" }, h("button", { onclick: async () => render(await bridge.invoke("bench:run")) }, "Run benchmarks")), h("table", null, h("thead", null, h("tr", null, h("th", null, "Metric"), h("th", null, "Result"), h("th", null, "Target"), h("th", null, ""))), table)),
   ];
 }
@@ -741,7 +850,8 @@ async function refresh(): Promise<void> {
 }
 
 async function boot(): Promise<void> {
-  document.getElementById("brand-mark")!.append(reflexMark(22));
+  document.getElementById("brand-mark")!.append(reflexMark(26));
+  setupChrome();
   await refresh();
   void show(tab);
   bridge.on<string>("settings:tab", (t) => void show(t));

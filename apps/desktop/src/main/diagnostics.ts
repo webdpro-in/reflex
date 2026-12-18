@@ -89,13 +89,13 @@ export async function runLocalAiTest(r: ReflexApp): Promise<{ ok: boolean; check
     }
   };
   const pool = r.models.pool();
-  await run("Qwen3-0.6B loads", async () => {
-    if (!pool.fast?.isAvailable()) return { ok: false, detail: "The Qwen3-0.6B model file is missing. Open Settings → AI Models." };
+  await run("Reflex Fast loads", async () => {
+    if (!pool.fast?.isAvailable()) return { ok: false, detail: "The Reflex Fast model file is missing. Open Settings → AI Models." };
     await r.models.load("fast");
     return { ok: true, model: pool.fast.id, detail: `loaded (${r.models.status().slots[0].path})` };
   });
-  await run("Qwen3-4B loads", async () => {
-    if (!pool.reason?.isAvailable()) return { ok: false, detail: "The Qwen3-4B model file is missing. Open Settings → AI Models." };
+  await run("Reflex Reason loads", async () => {
+    if (!pool.reason?.isAvailable()) return { ok: false, detail: "The Reflex Reason model file is missing. Open Settings → AI Models." };
     await r.models.load("reason");
     return { ok: true, model: pool.reason.id, detail: `loaded (${r.models.status().slots[1].path})` };
   });

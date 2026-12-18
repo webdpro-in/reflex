@@ -237,7 +237,7 @@ describe("Model routing (Qwen3-0.6B → Qwen3-4B → cloud)", () => {
     expect(r.metrics.levels[2]).toBeGreaterThan(0);
   });
 
-  it("escalates from the local model to cloud when local confidence is too low (Pro only)", async () => {
+  it("escalates from the local model to cloud when local confidence is too low (only when cloud is allowed)", async () => {
     const lowReason = new ScriptedModel("qwen3-4b", "reason", () => ({ thought_summary: "", requires_confirmation: false, status: "done", action: "none", element: "", value: "not sure", description: "", confidence: 0.2 }));
     const cloud = new ScriptedModel("claude-opus-5", "cloud", () => ({ thought_summary: "", requires_confirmation: false, status: "done", action: "none", element: "", value: "There are 7 incidents.", description: "", confidence: 0.95 }));
     const h = makeHarness({ pool: { reason: lowReason, cloud }, settings: (s) => (s.permissions.approvedSources = []) });
@@ -248,8 +248,8 @@ describe("Model routing (Qwen3-0.6B → Qwen3-4B → cloud)", () => {
     expect(cloud.calls.length).toBe(1);
     expect(r.metrics.cloudCalls).toBe(1);
 
-    // Free plan: cloud never used; low-confidence local result leads to asking the user, not guessing.
-    const f = makeHarness({ plan: "free", pool: { reason: lowReason, cloud }, settings: (s) => (s.permissions.approvedSources = []) });
+    // Cloud turned off in settings: cloud never used; a low-confidence local result leads to asking the user, not guessing.
+    const f = makeHarness({ plan: "free", pool: { reason: lowReason, cloud }, settings: (s) => { s.permissions.approvedSources = []; s.models.routing.allowCloud = false; } });
     f.desk.view = "list";
     f.hud.askAnswer = () => ({ choice: "Stop" });
     const rf = await f.orch.start("how many incidents are listed", "text");

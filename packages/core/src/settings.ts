@@ -67,11 +67,14 @@ export interface ModelSettings {
     fastMinConfidence: number;
     /** Minimum confidence to accept a Level 2 (reason) decision without escalating. */
     reasonMinConfidence: number;
-    /** Allow Level 4 at all (also requires Pro + budget). */
+    /** Allow Level 4 at all (also requires a key and budget). */
     allowCloud: boolean;
   };
   cloud: {
-    provider: "anthropic";
+    /** API format: "compatible" = any chat-completions endpoint; "anthropic" = the Messages API. */
+    provider: "compatible" | "anthropic";
+    /** Endpoint base URL for "compatible" (e.g. https://host/v1). Ignored for "anthropic". */
+    baseUrl: string;
     model: string;
     effort: "low" | "medium" | "high";
   };
@@ -206,7 +209,7 @@ export function defaultSettings(platform: Platform): ReflexSettings {
       gpu: "auto",
       keepWarmMinutes: 120,
       routing: { fastMinConfidence: 0.8, reasonMinConfidence: 0.7, allowCloud: true },
-      cloud: { provider: "anthropic", model: "claude-sonnet-5", effort: "low" },
+      cloud: { provider: "compatible", baseUrl: "", model: "", effort: "low" },
     },
     budget: {
       maxTaskMinutes: 10,
@@ -304,6 +307,10 @@ export function sanitizeSettings(input: unknown, platform: Platform): ReflexSett
   s.models.routing.fastMinConfidence = clamp(Number(s.models.routing.fastMinConfidence), 0.3, 0.99);
   s.models.routing.reasonMinConfidence = clamp(Number(s.models.routing.reasonMinConfidence), 0.3, 0.99);
   if (!["low", "medium", "high"].includes(s.models.cloud.effort)) s.models.cloud.effort = "low";
+  if (s.models.cloud.provider !== "compatible" && s.models.cloud.provider !== "anthropic") s.models.cloud.provider = "compatible";
+  s.models.cloud.baseUrl = String(s.models.cloud.baseUrl ?? "").trim().replace(/\/+$/, "").slice(0, 300);
+  if (s.models.cloud.baseUrl && !/^https?:\/\//.test(s.models.cloud.baseUrl)) s.models.cloud.baseUrl = "";
+  s.models.cloud.model = String(s.models.cloud.model ?? "").trim().slice(0, 120);
   const b = s.budget;
   b.maxTaskMinutes = clamp(Math.round(Number(b.maxTaskMinutes) || 1), 1, 24 * 60);
   b.maxActionsPerTask = clamp(Math.round(Number(b.maxActionsPerTask) || 1), 1, 100000);

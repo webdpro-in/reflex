@@ -3,6 +3,7 @@
   "productName": "Reflex",
   "version": "1.2.1",
   "private": true,
+  "license": "MIT",
   "description": "WASPID Reflex \u2014 an AI that can see, understand and act on your computer.",
   "author": "WASPID <support@waspid.com>",
   "homepage": "https://reflex.waspid.com",

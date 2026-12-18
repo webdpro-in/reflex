@@ -8,7 +8,7 @@ Open **System Settings → Privacy & Security → Accessibility** and turn on **
 
 ## “The local AI model isn't available”
 
-Open **Settings → AI models**. Qwen3-0.6B is included with Reflex; Qwen3-4B is downloaded once (or imported with **Import file…**). **Settings → Diagnostics → Run Local AI Test** runs a real test of both models on your computer and shows what's wrong.
+Open **Settings → AI models**. Reflex Fast is included with Reflex; Reflex Reason is downloaded once (or imported with **Import file…**). **Settings → Diagnostics → Run Local AI Test** runs a real test of both models on your computer and shows what's wrong.
 
 ## “Chrome isn't connected to Reflex”
 

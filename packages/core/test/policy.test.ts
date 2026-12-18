@@ -145,12 +145,12 @@ describe("audit log", () => {
 });
 
 describe("autonomy budget", () => {
-  it("caps user limits by plan", () => {
+  it("caps user limits; every plan includes the cloud tier", () => {
     const s = defaultSettings("windows");
     s.budget.maxTaskMinutes = 300;
     s.budget.maxCloudSpendPerTaskUsd = 3;
     expect(effectiveBudget(s.budget, entitlementsFor("free")).maxTaskMinutes).toBe(120);
-    expect(effectiveBudget(s.budget, entitlementsFor("free")).maxCloudSpendPerTaskUsd).toBe(0);
+    expect(effectiveBudget(s.budget, entitlementsFor("free")).maxCloudSpendPerTaskUsd).toBe(3);
     expect(effectiveBudget(s.budget, entitlementsFor("pro")).maxTaskMinutes).toBe(120);
   });
 

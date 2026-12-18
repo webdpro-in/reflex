@@ -5,7 +5,7 @@ import { dialog } from "electron";
 import type { Entitlements, ModelPool, ModelSlot, ReflexSettings } from "@reflex/core";
 import { LlamaCppModel, llamaInfo, setGpuPreference } from "./llama.js";
 import { OllamaModel } from "./ollama.js";
-import { AnthropicModel } from "./cloud.js";
+import { AnthropicModel, CloudModel, CompatibleModel } from "./cloud.js";
 import type { Secrets } from "../secrets.js";
 import { bundledModelsDir } from "../env.js";
 
@@ -31,7 +31,7 @@ export interface SlotStatus {
 export class ModelManager {
   private embedded: { fast?: LlamaCppModel; reason?: LlamaCppModel } = {};
   private ollama: { fast?: OllamaModel; reason?: OllamaModel } = {};
-  private cloud: AnthropicModel;
+  private cloud: CloudModel;
   private downloads = new Map<"fast" | "reason", { downloaded: number; total: number; speed: number; abort: AbortController }>();
   private errors = new Map<string, string>();
   onChange: () => void = () => {};
@@ -42,11 +42,11 @@ export class ModelManager {
     private readonly entitlements: () => Entitlements,
     private readonly secrets: Secrets,
   ) {
-    this.cloud = new AnthropicModel(
-      () => this.secrets.get("anthropicApiKey") ?? process.env.ANTHROPIC_API_KEY,
-      () => this.settings().models.cloud.model,
-      () => this.settings().models.cloud.effort,
-      () => this.entitlements().cloudReasoning && this.settings().models.routing.allowCloud,
+    const enabled = () => this.entitlements().cloudReasoning && this.settings().models.routing.allowCloud;
+    this.cloud = new CloudModel(
+      () => this.settings().models.cloud.provider,
+      new AnthropicModel(() => this.cloudKey(), () => this.settings().models.cloud.model, () => this.settings().models.cloud.effort, enabled),
+      new CompatibleModel(() => this.cloudKey(), () => this.settings().models.cloud.baseUrl, () => this.settings().models.cloud.model, enabled),
     );
     this.rebuild();
   }
@@ -86,7 +86,12 @@ export class ModelManager {
     return { fast: local.fast, reason: local.reason, cloud: this.cloud };
   }
 
-  get cloudModel(): AnthropicModel {
+  /** The user's cloud API key (any provider), from the OS keychain; older builds stored it as anthropicApiKey. */
+  private cloudKey(): string | undefined {
+    return this.secrets.get("cloudApiKey") ?? this.secrets.get("anthropicApiKey") ?? process.env.REFLEX_CLOUD_API_KEY;
+  }
+
+  get cloudModel(): CloudModel {
     return this.cloud;
   }
 
@@ -113,7 +118,7 @@ export class ModelManager {
     return {
       backend: s.backend,
       slots,
-      cloud: { available: this.cloud.isAvailable(), keySet: !!(this.secrets.get("anthropicApiKey") ?? process.env.ANTHROPIC_API_KEY), model: s.cloud.model },
+      cloud: { available: this.cloud.isAvailable(), keySet: !!this.cloudKey(), model: s.cloud.model },
     };
   }
 

@@ -49,6 +49,8 @@ When Reflex completes a multi-step task it worked out by itself, it saves it as 
 - **Confirmations:** sending, submitting, buying, deleting, publishing and account changes always ask first — **Cancel** or **Confirm**.
 - **Change your mind:** “actually, don't submit it” while Reflex is working makes it stop before that step.
 
-## Pro
+## Free and open source
 
-Everything above is free and runs locally. **Pro** adds optional cloud reasoning with your own Anthropic API key, within spend limits you set (Settings → AI models). Nothing is sent to the cloud unless you turn it on.
+Everything in Reflex is free — no plans, no account. The code is on [GitHub](https://github.com/webdpro-in/reflex) under the MIT license.
+
+Optionally, connect any cloud AI API with your own key (Settings → AI models → Cloud API): paste the endpoint URL, model name and key. It's used only for hard steps, within spend limits you set. Nothing is sent to the cloud unless you turn it on.

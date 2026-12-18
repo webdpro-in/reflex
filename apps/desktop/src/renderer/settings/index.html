@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
     <title>Reflex Settings</title>
     <link rel="stylesheet" href="../shared/base.css" />
@@ -9,12 +10,20 @@
   </head>
   <body>
     <div id="app">
-      <nav id="nav">
-        <div id="brand"><span id="brand-mark"></span><span>Reflex</span><span id="plan-chip" class="chip"></span></div>
+      <nav id="nav" aria-label="Settings sections">
+        <div id="brand"><span id="brand-mark"></span><span class="brand-name">Reflex</span><span id="plan-chip" class="chip"></span></div>
         <div id="tabs" role="tablist"></div>
-        <div id="nav-foot" class="faint"></div>
+        <div id="nav-foot"></div>
       </nav>
-      <main id="main" tabindex="-1"></main>
+      <div id="scrim" aria-hidden="true"></div>
+      <div id="content">
+        <header id="topbar">
+          <button id="menu-btn" class="icon-btn" aria-label="Open menu"></button>
+          <div id="strip"></div>
+          <button id="theme-btn" class="icon-btn" aria-label="Switch light or dark"></button>
+        </header>
+        <main id="main" tabindex="-1"></main>
+      </div>
     </div>
     <script src="settings.js"></script>
   </body>

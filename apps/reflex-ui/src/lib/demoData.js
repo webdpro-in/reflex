@@ -2,7 +2,7 @@ const ago = (milliseconds) => new Date(Date.now() - milliseconds).toISOString();
 const ahead = (milliseconds) => new Date(Date.now() + milliseconds).toISOString();
 
 const previewOnly = async () => {
-  throw new Error('This is sample data. Create or sign in to an account to send live commands.');
+  throw new Error('This is sample data. Sync your devices (optional, free) to send live commands.');
 };
 
 export const DEMO_SESSION = {
@@ -39,8 +39,8 @@ export const DEMO_DATA = {
   ],
   agents: [
     { id: 'agent-reflex', device_id: 'demo-mac', provider: 'reflex', name: 'Reflex Desktop', model: 'Local orchestrator', status: 'running', last_activity_at: ago(3_000), capabilities: { prompts: true, approvals: true, pause_resume: true, screen_view: true } },
-    { id: 'agent-codex', device_id: 'demo-mac', provider: 'codex', name: 'Codex', model: 'Coding agent', status: 'running', last_activity_at: ago(8_000), capabilities: { process_detection: true, task_observation: true } },
-    { id: 'agent-claude', device_id: 'demo-mac', provider: 'claude', name: 'Claude', model: 'Desktop agent', status: 'idle', last_activity_at: ago(22 * 60_000), capabilities: { process_detection: true } },
+    { id: 'agent-coding', device_id: 'demo-mac', provider: 'coding', name: 'Code agent', model: 'Coding agent', status: 'running', last_activity_at: ago(8_000), capabilities: { process_detection: true, task_observation: true } },
+    { id: 'agent-assistant', device_id: 'demo-mac', provider: 'assistant', name: 'Assistant', model: 'Desktop agent', status: 'idle', last_activity_at: ago(22 * 60_000), capabilities: { process_detection: true } },
   ],
   tasks: [
     {
@@ -50,15 +50,15 @@ export const DEMO_DATA = {
       progress_current: 7, progress_total: 9, started_at: ago(24 * 60_000), created_at: ago(26 * 60_000), updated_at: ago(3_000), last_activity_at: ago(3_000),
     },
     {
-      id: 'task-email', agent_id: 'agent-codex', device_id: 'demo-mac', title: 'Prepare Gmail connection plan',
-      prompt: 'Define the minimum OAuth scopes and approval boundary for Gmail.', current_activity: 'Waiting before enabling provider credentials',
+      id: 'task-email', agent_id: 'agent-coding', device_id: 'demo-mac', title: 'Prepare email connection plan',
+      prompt: 'Define the minimum OAuth scopes and approval boundary for email.', current_activity: 'Waiting before enabling provider credentials',
       status: 'waiting_approval', origin: 'mobile', environment: 'local', project_name: 'Integrations', workspace_label: 'reflex/connectors',
       progress_current: 3, progress_total: 4, started_at: ago(52 * 60_000), created_at: ago(54 * 60_000), updated_at: ago(6 * 60_000), last_activity_at: ago(6 * 60_000),
     },
     {
       id: 'task-schema', agent_id: 'agent-reflex', device_id: 'demo-mac', title: 'Secure live-sync schema',
       prompt: 'Apply RLS, per-user policies, and realtime publication.', current_activity: 'Migration verified', final_output: 'Schema applied with RLS, ownership constraints, and realtime tables.',
-      status: 'completed', origin: 'desktop', environment: 'local', project_name: 'Reflex', workspace_label: 'supabase',
+      status: 'completed', origin: 'desktop', environment: 'local', project_name: 'Reflex', workspace_label: 'reflex/cloud',
       progress_current: 6, progress_total: 6, started_at: ago(2 * 60 * 60_000), completed_at: ago(38 * 60_000), created_at: ago(2.2 * 60 * 60_000), updated_at: ago(38 * 60_000), last_activity_at: ago(38 * 60_000),
     },
   ],
@@ -66,12 +66,12 @@ export const DEMO_DATA = {
     { id: 'event-1', task_id: 'task-release', event_type: 'progress', level: 'info', summary: 'Responsive desktop and landscape-mobile layouts passed.', occurred_at: ago(18_000), payload: { detail: 'Viewport checks: 1440×900, 844×390' } },
     { id: 'event-2', task_id: 'task-release', event_type: 'command', level: 'info', summary: 'Live prompt channel connected to the desktop queue.', occurred_at: ago(54_000), payload: {} },
     { id: 'event-3', task_id: 'task-email', event_type: 'approval', level: 'warning', summary: 'Provider setup paused until OAuth credentials are configured.', occurred_at: ago(6 * 60_000), payload: {} },
-    { id: 'event-4', task_id: 'task-schema', event_type: 'result', level: 'info', summary: 'Supabase migration and security advisors completed.', occurred_at: ago(38 * 60_000), payload: { detail: 'No security advisor findings' } },
+    { id: 'event-4', task_id: 'task-schema', event_type: 'result', level: 'info', summary: 'Cloud migration and security checks completed.', occurred_at: ago(38 * 60_000), payload: { detail: 'No security advisor findings' } },
   ],
   approvals: [
     {
-      id: 'approval-gmail', task_id: 'task-email', device_id: 'demo-mac', status: 'pending', risk: 'high', action_kind: 'oauth_connection',
-      action_summary: 'Enable Gmail OAuth credentials', exact_action: { provider: 'google', scopes: ['gmail.readonly', 'gmail.compose'], send_requires_approval: true },
+      id: 'approval-email', task_id: 'task-email', device_id: 'demo-mac', status: 'pending', risk: 'high', action_kind: 'oauth_connection',
+      action_summary: 'Enable the email connection', exact_action: { provider: 'email', scopes: ['mail.read', 'mail.draft'], send_requires_approval: true },
       created_at: ago(6 * 60_000), expires_at: ahead(24 * 60_000),
     },
     {
