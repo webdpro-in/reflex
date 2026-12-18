@@ -20,7 +20,7 @@ Reflex works offline and learns workflows it can repeat faster. It asks before a
 | Windows 10 (2004+) / 11, 64-bit | `.exe`, `.msi` | Built; not yet verified on a real PC |
 | Linux (x86_64) | `.AppImage`, `.deb`, `.rpm` | Built; not yet verified on a real machine |
 
-Get them from [GitHub Releases](https://github.com/webdpro-in/reflex/releases/latest). Every installer includes **Reflex Fast** (the local model) and on-device speech recognition, so Reflex works offline right away. On first launch it offers **Reflex Reason**, a free one-time download of about 2.5 GB for smarter multi-step planning.
+The quickest way is **[reflex.waspid.com](https://reflex.waspid.com/#download)**: the Download button detects your system (Mac Apple Silicon or Intel, Windows or Linux) and downloads the right installer. Every format is also on [GitHub Releases](https://github.com/webdpro-in/reflex/releases/latest). Every installer includes **Reflex Fast** (the local model) and on-device speech recognition, so Reflex works offline right away. On first launch it offers **Reflex Reason**, a free one-time download of about 2.5 GB for smarter multi-step planning.
 
 **Requirements:**
 - 8 GB RAM; 16 GB recommended with Reflex Reason.

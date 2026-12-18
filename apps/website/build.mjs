@@ -16,8 +16,10 @@ mkdirSync(join(out, "docs"), { recursive: true });
 // (cleanUrls serves live.html there). The same UI is bundled into the desktop app.
 const reflexUi = join(root, "..", "reflex-ui");
 if (!existsSync(join(reflexUi, "package.json"))) throw new Error("apps/reflex-ui is required to build the website");
-const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
-execFileSync(npmBin, ["run", "build", "--prefix", reflexUi], { stdio: "inherit", env: process.env });
+// Run npm through Node itself: Windows refuses to spawn npm.cmd without a shell.
+const npmArgs = ["run", "build", "--prefix", reflexUi];
+if (process.env.npm_execpath?.endsWith(".js")) execFileSync(process.execPath, [process.env.npm_execpath, ...npmArgs], { stdio: "inherit", env: process.env });
+else execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", npmArgs, { stdio: "inherit", env: process.env, shell: process.platform === "win32" });
 cpSync(join(reflexUi, "dist"), out, { recursive: true, filter: (f) => !f.endsWith(".map") });
 
 // Docs pages keep their own stylesheet and assets.

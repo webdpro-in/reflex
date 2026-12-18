@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 — December 2026
+
+- **One-click download for your computer.** The website detects macOS (Apple Silicon or Intel), Windows or Linux and downloads the matching installer. A new Download section lists every format: `.dmg`, `.exe`, `.msi`, `.AppImage`, `.deb` and `.rpm`, with sizes.
+- **Windows installers build again.** The build scripts no longer spawn `npm.cmd` directly, which current Node refuses on Windows.
+- **Downloads never break mid-release.** While a platform is still building, the website offers that platform's previous version.
+
 ## 1.3.0 — December 2026
 
 Reflex is now free and open source.

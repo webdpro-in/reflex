@@ -12,28 +12,36 @@ const PLATFORMS = [
   { id: "linux-rpm", os: "Linux", label: "Linux — .rpm (Fedora, RHEL)", test: (n) => /\.rpm$/i.test(n) },
 ];
 
-export function normalize(release) {
-  const assets = (release.assets ?? []).filter((a) => a.state === "uploaded" || a.state === undefined);
+// Newest published release first. Each platform comes from the newest release that has it,
+// so a platform still building (or a failed job) falls back to the previous version.
+export function normalize(releases) {
+  const list = (Array.isArray(releases) ? releases : [releases]).filter((r) => r && !r.draft && !r.prerelease);
+  const latest = list[0];
+  if (!latest) return { configured: true, version: null, downloads: [] };
   const downloads = [];
   for (const p of PLATFORMS) {
-    const a = assets.find((x) => p.test(x.name));
-    if (!a) continue;
-    downloads.push({
-      id: p.id,
-      os: p.os,
-      label: p.label,
-      file: a.name,
-      url: a.browser_download_url,
-      sizeBytes: a.size,
-      updatedAt: a.updated_at,
-    });
+    for (const release of list) {
+      const a = (release.assets ?? []).find((x) => (x.state === "uploaded" || x.state === undefined) && p.test(x.name));
+      if (!a) continue;
+      downloads.push({
+        id: p.id,
+        os: p.os,
+        label: p.label,
+        file: a.name,
+        url: a.browser_download_url,
+        sizeBytes: a.size,
+        updatedAt: a.updated_at,
+        version: String(release.tag_name ?? "").replace(/^v/, ""),
+      });
+      break;
+    }
   }
   return {
     configured: true,
-    version: String(release.tag_name ?? "").replace(/^v/, ""),
-    name: release.name ?? release.tag_name,
-    publishedAt: release.published_at,
-    notesUrl: release.html_url,
+    version: String(latest.tag_name ?? "").replace(/^v/, ""),
+    name: latest.name ?? latest.tag_name,
+    publishedAt: latest.published_at,
+    notesUrl: latest.html_url,
     downloads,
   };
 }
@@ -47,7 +55,7 @@ export default async function handler(req, res) {
     return;
   }
   try {
-    const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+    const r = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=6`, {
       headers: {
         accept: "application/vnd.github+json",
         "user-agent": "reflex-website",

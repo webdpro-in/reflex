@@ -16,8 +16,10 @@ mkdirSync(dist, { recursive: true });
 
 // The same responsive control center ships as the mobile PWA and as a sandboxed
 // Electron renderer. Vite's relative asset base keeps the packaged file:// build valid.
-const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
-execFileSync(npmBin, ["run", "build", "--prefix", join(repo, "apps", "reflex-ui")], { stdio: "inherit", env: process.env });
+// Run npm through Node itself: Windows refuses to spawn npm.cmd without a shell.
+const npmArgs = ["run", "build", "--prefix", join(repo, "apps", "reflex-ui")];
+if (process.env.npm_execpath?.endsWith(".js")) execFileSync(process.execPath, [process.env.npm_execpath, ...npmArgs], { stdio: "inherit", env: process.env });
+else execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", npmArgs, { stdio: "inherit", env: process.env, shell: process.platform === "win32" });
 
 // Shared DOM agent bundle (injected into pages in an isolated world).
 execFileSync(process.execPath, [join(repo, "packages", "dom-agent", "build.mjs")], { stdio: "inherit" });
